@@ -1,0 +1,30 @@
+# C# build artifacts
+bin/
+obj/
+*.user
+*.suo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# IDE
+.idea/
+.vs/
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# CAD test artifacts
+tests/output/
+*.dwg.tmp
+
+# Third-party reference repos (isolated, never in mainline)
+vendor-ref/
