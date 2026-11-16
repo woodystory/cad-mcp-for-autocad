@@ -54,7 +54,7 @@
 | INSERTBLK / INSERTBLK2 | 插入块引用（含属性块） | ★ |
 | BLOCKINTERSECTWITH | 求块内实体交点 | ○ |
 
-### Chapter04 · 符号表（18）
+### Chapter04 · 符号表（16）
 | 命令 | 功能 | γ 标注 |
 |------|------|--------|
 | NEWLAYER | 新建层 | ★ |
@@ -64,9 +64,9 @@
 | ADDTEXTSTYLE | 新建文字样式 | ○ |
 | NEWUCS / SETCURUCS / ROTATEUCS / MOVEUCSORIGIN / ADDENTINUCS | UCS 五操作 | ✕（v1.0 只处理 WCS，UCS 属 β） |
 | CREATE4VPORTS / CREATEVPORTINSPACE | 视口创建 | ✕ |
-| ZOOMEXTENT / ZOOMWINDOW / ZOOMENTITY / CHANGEVIEW | 视图缩放 | ★（zoom 是"读后确认"体验件） |
+| ZOOMEXTENT / ZOOMWINDOW / ZOOMENTITY | 视图缩放（ChangeView 项目同组复注册，不另计） | ★（zoom 是"读后确认"体验件） |
 
-### Chapter05 · 用户交互（25）
+### Chapter05 · 用户交互（21）
 | 命令 | 功能 | γ 标注 |
 |------|------|--------|
 | SELECTENT / SELECTENTS | 点选/多选 | ★→改造为"程序化选择"（无 UI，LLM 传 handle 列表） |
@@ -74,9 +74,9 @@
 | SELECTINPOLY | 多边形框选 | ★（批量范围选择） |
 | CREATESSET | 创建命名选择集 | ○ |
 | GETPOINTKEYWORD | 关键字输入 | ✕（交互式输入与 MCP 一次一令模型冲突） |
-| ADDCIRCLE1/2, ADDPOLY, ADDPOLYBASIC, TEST/TEST2 | Jig 动态拖画 | ✕（Jig 是实时人机交互，LLM 无鼠标） |
+| ADDCIRCLE1 / ADDCIRCLE2 / ADDPOLY / ADDPOLYBASIC / TEST / TEST2 | Jig 动态拖画（6 条） | ✕（Jig 是实时人机交互，LLM 无鼠标） |
 | ARCBLOCKJIG | 块 Jig | ✕ |
-| ENTTIPON/OFF, ENTINFO | 信息提示条 | ✕ |
+| ENTTIPON / ENTTIPOFF / ENTINFO | 信息提示条（3 条） | ✕ |
 | SELECTFILE | 文件对话框 | ✕ |
 
 ### Chapter06 · 数据挂载（9）
@@ -105,18 +105,21 @@
 | DRAWPIPE | 矩形风管绘制 | ✕（行业封装，非原子） |
 
 ### Chapter09–13 · γ v1.0 不做（16 条）
-- **Ch09 自定义实体**（GETDWGSCALE/SETDWGSCALE）：DBX 依赖链，γ 后期。
-- **Ch10 三维**（ADDBOX/ADDCYLINDER/ADDSPIRE/BOOLEAN/REVOLVEENT/GETBOUNDAYCURVES/GETCYLINDERINFO）：远期。
-- **Ch11 MFC UI**（ARXMODAL/MFCMODAL/MODELESSDLG/SHOWGRIDDLG/SHOWTABDLG）：无头服务形态冲突，永不做。
-- **Ch12 外部 IO**（ADDBOOK/DELETEBOOK/EDITBOOK/QUERYBOOK/EXPORTTOEXCEL/IMPORTFROMEXCEL/LOADFILE/SAVEFILE）：宿主 LLM 侧能力，不进 CAD。
-- **Ch13 反应器**（ARX 反应器挂点在 UseReactor 项目，无独立命令）+ 课程设计 DSJ。
+- **Ch09 自定义实体**（2：GETDWGSCALE/SETDWGSCALE）：DBX 依赖链，γ 后期。
+- **Ch10 三维**（7：ADDBOX/ADDCYLINDER/ADDSPIRE/BOOLEAN/GETBOUNDAYCURVES/GETCYLINDERINFO/REVOLVEENT）：远期。
+- **Ch11 MFC UI**（5：ARXMODAL/MFCMODAL/MODELESSDLG/SHOWGRIDDLG/SHOWTABDLG）：无头服务形态冲突，永不做。
+- **Ch12 外部 IO**（8：ADDBOOK/DELETEBOOK/EDITBOOK/QUERYBOOK/EXPORTTOEXCEL/IMPORTFROMEXCEL/LOADFILE/SAVEFILE）：宿主 LLM 侧能力，不进 CAD。
+- **Ch13 反应器**（ARX 反应器挂点在 UseReactor 项目，无独立命令）+ 课程设计（1：DSJ）。命令数 0+1。
 
-### 汇总
-| γ 标注 | 数量 | 说明 |
-|--------|------|------|
-| ★ 直接可用 | **约 28** | C 只读族 + B 编辑族 + 批量选择/过滤 + zoom 确认件 |
-| ○ 后续候选 | 约 14 | Spline/Ellipse/Hatch/Dimension/命名字典/跨图块等 |
-| ✕ 不做 | 约 57 | UI/外部 IO/Jig 交互/UCS/视口/三维/自定义实体 |
+### 汇总（精确计数）
+| γ 标注 | 数量 | 命令明细 |
+|--------|------|---------|
+| **★ 直接可用** | **25** | Ch02：CREATELINE/ADDCIRCLE/ADDARC/ADDPOLYLINE/ADDTEXT/CHANGECOLOR/CHANGECOLOR2/GETENTS（8）；Ch03：ADDBLK/INSERTBLK/INSERTBLK2（3）；Ch04：NEWLAYER/DELETELAYER/LAYERCOLOR/ZOOMEXTENT/ZOOMWINDOW/ZOOMENTITY（6）；Ch05：SELECTENT/SELECTENTS/FILTER1–5/SELECTINPOLY（8，其中 FILTER5 条） |
+| **○ 后续候选** | **17** | Ch02：ADDSPLINE/ADDELLIPSE/ADDHATCH/ADDDIMENSION（4）；Ch03：BLOCKINTERSECTWITH（1）；Ch04：EXPORTLAYER/IMPORTLAYER/ADDTEXTSTYLE（3）；Ch05：CREATESSET（1）；Ch06：ADDNAMEDICT/VIEWNAMEDICT/ADDGROUP/DELETEGROUP（4）；Ch07：CREATEDWG/CREATEDWG2/INSERTBLKREFFROMOTHERDWG/INSERTDWGBLOCKREF（4） |
+| **✕ 不做** | **57** | Ch02：ADDREGION（1）；Ch04：UCS 五操作 + CREATE4VPORTS/CREATEVPORTINSPACE（7）；Ch05：GETPOINTKEYWORD/Jig 6 条/ARCBLOCKJIG/ENTTIPON/ENTTIPOFF/ENTINFO/SELECTFILE（12）；Ch07：NEWDOCDRAWENTS/SAVEDWGOPENDOC（2）；Ch08：DRAWPIPE（1）；Ch09：2；Ch10：7；Ch11：5；Ch12：8；课程设计 DSJ（1） |
+| **合计** | **99** | 25 + 17 + 57 = 99 ✓ |
+
+**计数口径**：CREATESSET 计 1（Ch05）；视图缩放 3 条（ChangeView 项目与 Ch04 主组复注册同一命令，不重复计）；CHANGEVIEW 非独立命令（是项目名）。
 
 ## 三、非命令交互面（教材独有、两个实践仓没有的维度）
 
