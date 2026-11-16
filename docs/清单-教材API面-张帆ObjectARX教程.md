@@ -15,8 +15,8 @@
 | 1 | 编程基础 | Hello1/Hello2 | 1 | （仅入门，无 API 面） |
 | 2 | 基本图形对象 | 11 项目（CreateLine/Circle/Arc/Polyline/Spline/Ellipse/Hatch/Text/Dimension/Region/ModifyEnt/GetEntsOnLayer） | 13 | **核心实体族**：line/circle/arc/polyline/spline/ellipse/hatch/text/dimension/region 的创建 + 颜色修改 + 按层选实体 |
 | 3 | 块和属性 | 5 项目（CreateBlockDefine/InsertBlockReference/带属性块定义/带属性块引用/块交点） | 4 | **块族**：块定义、块引用、属性块、块几何交点 |
-| 4 | 符号表（层/文字样式/UCS/视图） | Layer/TextStyle/OperateUCS/Viewports/ChangeView | 18 | **符号表族**：新建/删层/层色/层导入导出、文字样式、UCS 新建/旋转/设当前、视口/缩放（3 种） |
-| 5 | 用户交互 | SelectionSet/UserInteraction/BasicJig/MultipleEntJig/DoubleClick/EntInfoTip/PromptSelectEnts/Resbuf | 25 | **交互族**：选择集（点选/窗选/栏选/多边形框选/过滤 5 种）、关键字输入、Jig 拖动（基本/多实体/块）、双击编辑、信息提示条 |
+| 4 | 符号表（层/文字样式/UCS/视图） | Layer/TextStyle/OperateUCS/Viewports/ChangeView | 16 | **符号表族**：新建/删层/层色/层导入导出、文字样式、UCS 新建/旋转/设当前、视口/缩放（3 种） |
+| 5 | 用户交互 | SelectionSet/UserInteraction/BasicJig/MultipleEntJig/DoubleClick/EntInfoTip/PromptSelectEnts/Resbuf | 21 | **交互族**：选择集（点选/窗选/栏选/多边形框选/过滤 5 种）、关键字输入、Jig 拖动（基本/多实体/块）、双击编辑、信息提示条 |
 | 6 | 扩展数据·扩展记录·组·字典 | XData/EntGroup/Dictionary | 9 | **数据挂载族**：XData 读写删、XRecord 读写、组（具名选择集）增删、命名字典 |
 | 7 | 图形数据库与文档 | DwgDatabase/DwgDocument/ImportDwgBlkDef | 7 | **文档族**：后台读/建 DWG、跨图块定义导入、会话级命令（ACRX_CMD_SESSION）跨文档画实体 |
 | 8 | 几何类典型应用 | BaseGeometryClass/DrawRectPipe/PointRelationToPolyline | 5 | **几何计算族**：曲线布尔、交点、距离、点在多段线内判断、矩形风管绘制 |
