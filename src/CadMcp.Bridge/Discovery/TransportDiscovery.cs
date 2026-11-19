@@ -59,6 +59,28 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
         }
     }
 
+    /// <summary>M1.7 实测补——清理测试残留（token 以 tok- 开头的 per-pid 文件；生产 token 前缀 cad-mcp- 不受影响）</summary>
+    public static int RemoveTestArtifacts()
+    {
+        var removed = 0;
+        var dir = DiscoveryDir;
+        if (!Directory.Exists(dir)) return 0;
+        foreach (var f in Directory.GetFiles(dir, "cad-mcp-*.json"))
+        {
+            try
+            {
+                var info = System.Text.Json.JsonSerializer.Deserialize<Shared.Discovery.DiscoveryInfo>(File.ReadAllText(f));
+                if (info?.Token?.StartsWith("tok-") == true || info?.Token is null || info.Token == "")
+                {
+                    File.Delete(f);
+                    removed++;
+                }
+            }
+            catch { File.Delete(f); removed++; }   // 解析失败=坏文件，删
+        }
+        return removed;
+    }
+
     /// <summary>M1.6 测试辅助：per-pid 文件是否存在</summary>
     public bool ExistsPerPid(int pid) => File.Exists(PerPidPath(pid));
 
