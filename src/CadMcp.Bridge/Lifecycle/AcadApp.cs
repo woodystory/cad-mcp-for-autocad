@@ -77,7 +77,7 @@ public sealed class AcadApp
     public void AttachCadContext(Dispatch.CadOpContext ctx)
     {
         Dispatcher = new CommandDispatcher(BuildCommandDictionary(), DispatcherToken, ctx);
-        Transport.StartAcceptLoop(frame => EnvelopeCodec.SerializeResponse(Dispatcher.Dispatch(frame)));   // 重挂帧处理器（指向新 Dispatcher）
+        Transport.UpdateHandler(frame => EnvelopeCodec.SerializeResponse(Dispatcher.Dispatch(frame)));   // 仅更新 handler 引用（不重复起循环——避免双线程抢管道）
     }
 
     /// <summary>Initialize 时保存的 token（AttachCadContext 重建 Dispatcher 用）</summary>

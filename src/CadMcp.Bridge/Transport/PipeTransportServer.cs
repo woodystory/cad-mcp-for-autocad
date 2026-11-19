@@ -108,6 +108,12 @@ public sealed class PipeTransportServer
         }
     }
 
+    /// <summary>M1.7 — 更新帧处理器引用（两段式注入：循环已跑，只换 handler——避免双循环抢管道）</summary>
+    public void UpdateHandler(Func<string, string> frameHandler)
+    {
+        _frameHandler = frameHandler;
+    }
+
     /// <summary>M1.6-1 — 单帧处理入口（收帧→帧处理器→响应帧）：模拟管道与真实管道共用</summary>
     public string? ProcessFrame(string frame)
     {
