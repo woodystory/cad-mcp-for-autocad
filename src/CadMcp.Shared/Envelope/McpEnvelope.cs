@@ -14,7 +14,7 @@ public sealed class McpRequest
     /// <summary>命令参数（按命令 schema 校验——SchemaValidator）</summary>
     [JsonPropertyName("params")] public Dictionary<string, object>? Params { get; set; }
 
-    /// <summary>鉴权 token（薄桥⑦ 比对）</summary>
+    /// <summary>鉴权 token（薄桥⑥ 比对——快速失败不进九步）</summary>
     [JsonPropertyName("auth_token")] public string AuthToken { get; set; } = "";
 
     /// <summary>目标图协议戳（TargetBinding.Context 载荷）——SDP §4.6-A target</summary>
