@@ -34,7 +34,7 @@ public class FramingTests
     {
         var ms = new MemoryStream();
         var framing = new Framing();
-        var big = new string('x', FramingLimits.RequestBytes + 1);
+        var big = new string('x', (int)FramingLimits.RequestBytes + 1);
         Assert.Throws<Framing.FrameTooLargeException>(() => framing.WriteLine(ms, big));
     }
 
