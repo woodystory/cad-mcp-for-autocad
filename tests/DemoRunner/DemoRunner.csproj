@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CadMcp.Bridge\CadMcp.Bridge.csproj" />
+    <ProjectReference Include="..\..\src\CadMcp.Shared\CadMcp.Shared.csproj" />
+  </ItemGroup>
+</Project>
