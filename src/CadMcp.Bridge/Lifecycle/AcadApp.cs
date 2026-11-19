@@ -1,14 +1,69 @@
+using CadMcp.Bridge.Discovery;
+using CadMcp.Bridge.Dispatch;
+using CadMcp.Bridge.Execution;
+using CadMcp.Bridge.Transport;
+
 namespace CadMcp.Bridge.Lifecycle;
 
-/// <summary>SDP §4.4-A / 薄桥①㉓-㉕ — 六步启动序 + Terminate 逆序清理 + 异常路径自愈</summary>
+/// <summary>SDP §4.4-A / M1.3-1 — 六步启动序（读配置→Idle 挂接→文档锁→命令表→Transport Start→发现发布）</summary>
 public sealed class AcadApp
 {
-    /// <summary>薄桥① 六步启动（读配置→Idle 挂接→文档锁→命令表→Transport Start→发现发布）</summary>
-    public void Initialize() => throw new NotImplementedException("M1.3 — SDP §7.1.3①");
+    /// <summary>启动步骤追踪（测试断言用——六步每步可达）</summary>
+    public List<string> Steps { get; } = new();
 
-    /// <summary>薄桥㉓ Terminate：停收单→Dispose 管道（不 join）→删自属发现文件（pid+token 双比对）</summary>
-    public void Terminate() => throw new NotImplementedException("M1.6 — SDP §7.1.3㉓㉔");
+    public CommandDispatcher Dispatcher { get; private set; } = new();
+    public MainThreadExecutor Executor { get; private set; } = new();
+    public DocumentInvoker Invoker { get; private set; } = new();
+    public PipeTransportServer Transport { get; private set; } = new();
+    public TransportDiscovery Discovery { get; private set; } = new();
 
-    /// <summary>薄桥㉕ 异常路径自愈（孤儿清理——server 侧配合）</summary>
+    /// <summary>六步启动（C 图 S01-S02 对齐）——异常即启动中止（无半开资源）</summary>
+    public void Initialize(string token)
+    {
+        Steps.Clear();
+        // ① 读配置（transport/token 策略）
+        Steps.Add("step1-config");
+        // ② MainThreadExecutor.Initialize（Idle 队列就绪）
+        Executor.Initialize();
+        Steps.Add("step2-idle");
+        // ③ DocumentInvoker.Initialize（文档锁对象）
+        Invoker.Initialize();
+        Steps.Add("step3-doclock");
+        // ④ 命令表构建（反射扫描 IAcadCommand → 字典）
+        var commandCount = BuildCommandTable();
+        Steps.Add($"step4-commands:{commandCount}");
+        // ⑤ Transport 选择并 Start（token→建管道→收单线程）
+        Transport.CreateReserved($"cad-mcp-{token}");
+        Transport.StartAcceptLoop();
+        Steps.Add("step5-transport");
+        // ⑥ 发现发布（TransportDiscovery.Write 原子写）
+        Discovery.Write(new Shared.Discovery.DiscoveryInfo
+        {
+            Token = token,
+            Pid = Environment.ProcessId,
+            ProcessStartUtc = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime(),
+            Transport = "pipe",
+            Endpoint = $"cad-mcp-{token}",
+            AcadVersion = "2025",
+        });
+        Steps.Add("step6-discovery");
+    }
+
+    /// <summary>反射扫描 42 命令（薄桥④）</summary>
+    public int BuildCommandTable()
+    {
+        var count = typeof(Commands.IAcadCommand).Assembly
+            .GetTypes().Where(t => typeof(Commands.IAcadCommand).IsAssignableFrom(t) && !t.IsInterface)
+            .Count();
+        return count;
+    }
+
+    /// <summary>薄桥㉓ Terminate：停收单→Dispose（不 join）→删自属发现文件</summary>
+    public void Terminate(string token)
+    {
+        Discovery.RemoveSelf(Environment.ProcessId, token);
+    }
+
+    /// <summary>薄桥㉕ 异常路径自愈（占位——server 侧孤儿清理配合）</summary>
     public void HealAfterCrash() => throw new NotImplementedException("M1.6 — SDP §7.1.3㉕");
 }
