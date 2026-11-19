@@ -1,6 +1,7 @@
 using CadMcp.Bridge.Commands;
 using CadMcp.Server.Dispatch;
 using Xunit;
+using System.Linq;
 
 namespace CadMcp.Tests;
 
@@ -23,7 +24,7 @@ public class ToolCommandMapTests
                 .GetProperty("Name")!.GetValue(Activator.CreateInstance(t))!)
             .ToHashSet();
         foreach (var name in handlerNames)
-            Assert.True(ToolCommandMap.Map.ContainsValue(name), $"IAcadCommand {name} 无 Map 条目");
+            Assert.True(ToolCommandMap.Map.Values.Contains(name), $"IAcadCommand {name} 无 Map 条目");
     }
 
     [Fact]
