@@ -40,9 +40,11 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
     {
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, json);
-        if (File.Exists(path)) File.Replace(tmp, path, null);
-        else File.Move(tmp, path);
+        File.Move(tmp, path, overwrite: true);   // 原子覆盖（.NET Core 3.0+）——替代 Replace/Move 分支（并行下 File.Exists+Replace 有 TOCTOU 竞态）
     }
+
+    /// <summary>M1.6 测试辅助：per-pid 文件是否存在</summary>
+    public bool ExistsPerPid(int pid) => File.Exists(PerPidPath(pid));
 
     /// <summary>薄桥㉔ 读回核验（pid+token 双比对用）</summary>
     public string? TryRead(string path)

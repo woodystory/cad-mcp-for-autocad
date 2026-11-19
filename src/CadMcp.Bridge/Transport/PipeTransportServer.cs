@@ -44,4 +44,12 @@ public sealed class PipeTransportServer
 
     /// <summary>M1.3-5 暴露流给帧往返冒烟</summary>
     internal System.IO.Pipes.NamedPipeServerStream? ServerStream => _serverStream;
+
+    /// <summary>M1.6-3 — 停收单+Dispose 管道（Terminate 序——不 join 收单线程）</summary>
+    public void Close()
+    {
+        try { _serverStream?.Dispose(); } catch { }
+        _serverStream = null;
+        Created = false;
+    }
 }
