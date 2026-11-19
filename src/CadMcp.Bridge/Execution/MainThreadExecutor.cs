@@ -1,3 +1,5 @@
+using CadMcp.Bridge.Transport;
+
 namespace CadMcp.Bridge.Execution;
 
 /// <summary>Idle 挂接抽象（测试注入 FakeIdle；生产由 acad25 壳注入 AutoCAD Idle 事件）</summary>
@@ -92,14 +94,18 @@ public sealed class MainThreadExecutor
         var done = new ManualResetEventSlim(false);
         T result = default!;
         Exception? error = null;
+        LoopLog.Write("ExecuteOnMainThread: 入队");
         Enqueue(() =>
         {
-            try { result = work(); }
-            catch (Exception ex) { error = ex; }
+            try { LoopLog.Write("主线程执行开始"); result = work(); LoopLog.Write("主线程执行完成"); }
+            catch (Exception ex) { LoopLog.Write($"主线程执行异常: {ex.Message}"); error = ex; }
             finally { done.Set(); }
         });
         if (!done.Wait(timeoutMs))
+        {
+            LoopLog.Write($"ExecuteOnMainThread: 超时 {timeoutMs}ms——Idle 未消费队列");
             throw new TimeoutException($"主线程执行超时（{timeoutMs}ms）——排队任务未获 Idle 调度");
+        }
         if (error is not null) throw error;
         return result;
     }

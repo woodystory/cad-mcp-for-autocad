@@ -1,5 +1,24 @@
 namespace CadMcp.Bridge.Transport;
 
+/// <summary>M1.7 实测日志（%LOCALAPPDATA%/cad-mcp/loop.log——链路断点取证）</summary>
+public static class LoopLog
+{
+    private static readonly object _lock = new();
+    public static void Write(string msg)
+    {
+        try
+        {
+            lock (_lock)
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "loop.log"), $"{DateTime.Now:HH:mm:ss.fff} {msg}\n");
+            }
+        }
+        catch { }
+    }
+}
+
 /// <summary>SDP §4.4-B / 薄桥②③ — NamedPipe 同步预留建管 + 收单线程 + NDJSON 帧限流（16MB/32MB/30s）</summary>
 public sealed class PipeTransportServer
 {
@@ -51,16 +70,17 @@ public sealed class PipeTransportServer
             {
                 var stream = _serverStream;
                 if (stream is null) return;
-                if (!stream.IsConnected)
-                {
-                    stream.WaitForConnection();          // 等客户端连接
-                }
+                LoopLog.Write("等待客户端连接...");
+                stream.WaitForConnection();          // 等客户端连接
+                LoopLog.Write("客户端已连接");
                 var framing = new Framing();
                 while (stream.IsConnected && !_shutdown)
                 {
                     var frame = framing.ReadLine(stream);   // 阻塞读——断开时返回 null/异常
-                    if (frame is null) break;
+                    if (frame is null) { LoopLog.Write("ReadLine null——断开"); break; }
+                    LoopLog.Write($"帧到达: {frame[..Math.Min(60, frame.Length)]}");
                     var resp = _frameHandler?.Invoke(frame);
+                    LoopLog.Write($"响应: {(resp is null ? "NULL" : resp[..Math.Min(60, resp.Length)])}");
                     if (resp is not null) framing.WriteLine(stream, resp);
                 }
             }
@@ -70,7 +90,7 @@ public sealed class PipeTransportServer
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[cad-mcp] 收单循环异常: {ex.Message}");
+                LoopLog.Write($"收单循环异常: {ex}");
             }
             // 断开后重建管道等下一连接（短连接模型——每请求独立）
             if (!_shutdown)
