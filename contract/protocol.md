@@ -27,7 +27,7 @@ server 通过发现文件甄别目标（Resolve 四步→双因子存活→Commi
 | 错误码 | 语义 | LLM 处置 |
 |--------|------|---------|
 | unauthorized | token 不符 | 读发现文件取正确 token 重试 |
-| unknown command | 命令未注册 | tools/list 核对 |
+| UNKNOWN_COMMAND | 命令未注册 | tools/list 核对 |
 | INVALID_PARAMS | 参数非法 | 按 error.recovery 修正参数重试 |
 | TARGET_LOST | 目标进程死/PID 复用 | 重新甄别（list→switch） |
 | TARGET_CHANGED | generation 变/活动图变 | 重新绑定后重发 |

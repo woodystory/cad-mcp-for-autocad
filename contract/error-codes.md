@@ -5,7 +5,7 @@
 | # | 机器码 | 人话解释 | LLM 处置建议 |
 |---|--------|---------|-------------|
 | 1 | unauthorized | 鉴权 token 不符 | 读发现文件取正确 token 重试 |
-| 2 | unknown command | 命令未注册 | tools/list 核对命令名 |
+| 2 | UNKNOWN_COMMAND | 命令未注册 | tools/list 核对命令名 |
 | 3 | INVALID_PARAMS | 参数非法 | 按 recovery 字段修正参数重试 |
 | 4 | TARGET_LOST | 目标 CAD 进程已退出或 PID 被复用 | 重新甄别目标（list→switch→verify） |
 | 5 | TARGET_CHANGED | 目标实例 generation 变化 | 重新绑定后重发 |
