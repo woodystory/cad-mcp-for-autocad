@@ -1,3 +1,4 @@
+using CadMcp.Bridge.Execution;
 using CadMcp.Shared.Envelope;
 using CadMcp.Shared.Errors;
 
@@ -8,11 +9,13 @@ public sealed class CommandDispatcher
 {
     private readonly Dictionary<string, Commands.IAcadCommand> _commands;
     private readonly string _expectedToken;
+    private readonly CadOpContext? _ctx;
 
-    public CommandDispatcher(Dictionary<string, Commands.IAcadCommand> commands, string expectedToken)
+    public CommandDispatcher(Dictionary<string, Commands.IAcadCommand> commands, string expectedToken, CadOpContext? ctx = null)
     {
         _commands = commands;
         _expectedToken = expectedToken;
+        _ctx = ctx;
     }
 
     /// <summary>薄桥⑥ token 比对（快速失败不进九步——unauthorized）</summary>
@@ -78,7 +81,7 @@ public sealed class CommandDispatcher
         if (!Revalidate(req))
             return new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "TARGET_CHANGED", Message = "目标已变化", Recovery = "重新绑定后重发" } };
 
-        // ⑥ 分流执行（命令表命中 → Handler.Execute——NotImpl 阶段返回占位响应）
+        // ⑥ 分流执行（命令表命中 → Handler.Execute——M1.5-3 端到端：经 Executor 入队+Invoker 事务）
         var handler = _commands[req.Cmd];
         McpResponse resp;
         try
@@ -89,6 +92,10 @@ public sealed class CommandDispatcher
         {
             // 骨架阶段：未实现命令返回明确占位错误（M2.3/M3.1 填充后此分支消失）
             resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "UNKNOWN_COMMAND", Message = $"命令已注册但未实现: {ex.Message}", Recovery = "等待对应里程碑实现" } };
+        }
+        catch (Execution.TargetChangedException tex)
+        {
+            resp = new McpResponse { Id = req.Id, Ok = false, Error = ExecutionErrors.ToMcpError(tex) };
         }
 
         // ⑦⑧⑨ 隐私过滤+回执组装（⑩）
