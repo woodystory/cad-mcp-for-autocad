@@ -15,7 +15,7 @@ public sealed class DiscoveryInfo
 /// <summary>SDP §4.4-A⑥ — 发现文件两份原子写（tmp+Replace 防半写）</summary>
 public interface IDiscoveryPublisher
 {
-    void Write(DiscoveryInfo info);      // 两份原子写
-    void RemoveSelf();                   // 自属清理（pid+token 双比对）
-    string? TryRead(string path);        // 读（server 侧甄别用）
+    void Write(DiscoveryInfo info);              // 两份原子写
+    void RemoveSelf(int pid, string token);      // 自属清理（pid+token 双比对）
+    string? TryRead(string path);                // 读（server 侧甄别用）
 }

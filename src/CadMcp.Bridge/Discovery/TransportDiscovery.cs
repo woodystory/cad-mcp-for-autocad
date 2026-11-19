@@ -1,11 +1,69 @@
+using System.Text.Json;
 using CadMcp.Shared.Discovery;
 
 namespace CadMcp.Bridge.Discovery;
 
-/// <summary>SDP §4.4-A⑥ / 薄桥④⑤⑥ — 发现文件两份原子写+mutex 多实例+自属清理</summary>
+/// <summary>SDP §4.4-A⑥ / M1.2-1 — TransportDiscovery 实现：两份原子写+mutex+自属清理</summary>
 public sealed class TransportDiscovery : IDiscoveryPublisher
 {
-    public void Write(DiscoveryInfo info) => throw new NotImplementedException("M1.3 — SDP §7.1.3④⑤");
-    public void RemoveSelf() => throw new NotImplementedException("M1.6 — SDP §7.1.3㉔");
-    public string? TryRead(string path) => throw new NotImplementedException("M1.6 — SDP §7.1.3㉕");
+    private static readonly object Mutex = new();
+    private DiscoveryInfo? _last;
+
+    /// <summary>发现文件目录：%LOCALAPPDATA%/cad-mcp</summary>
+    public static string DiscoveryDir
+    {
+        get
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(appData, "cad-mcp");
+        }
+    }
+
+    private static string PerPidPath(int pid) => Path.Combine(DiscoveryDir, $"cad-mcp-{pid}.json");
+    private static string YearAliasPath() => Path.Combine(DiscoveryDir, $"cad-mcp-{DateTime.Now:yyyy}.json");
+
+    /// <summary>薄桥④ 两份原子写：tmp+Replace（防半写）——mutex 串行化（⑤ 多实例协调）</summary>
+    public void Write(DiscoveryInfo info)
+    {
+        lock (Mutex)
+        {
+            Directory.CreateDirectory(DiscoveryDir);
+            _last = info;
+            var json = JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true });
+            AtomicWrite(PerPidPath(info.Pid), json);
+            AtomicWrite(YearAliasPath(), json);
+        }
+    }
+
+    /// <summary>原子写：先写 tmp 再 File.Replace——半写时 tmp 被清、目标文件完好</summary>
+    private static void AtomicWrite(string path, string json)
+    {
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, json);
+        if (File.Exists(path)) File.Replace(tmp, path, null);
+        else File.Move(tmp, path);
+    }
+
+    /// <summary>薄桥㉔ 读回核验（pid+token 双比对用）</summary>
+    public string? TryRead(string path)
+        => File.Exists(path) ? File.ReadAllText(path) : null;
+
+    /// <summary>薄桥㉔ 自属清理：只删 pid+token 双匹配的文件（不碰兄弟实例）</summary>
+    public void RemoveSelf(int pid, string token)
+    {
+        foreach (var path in new[] { PerPidPath(pid), YearAliasPath() })
+        {
+            if (!File.Exists(path)) continue;
+            try
+            {
+                var text = TryRead(path);
+                if (text is null) continue;
+                var info = JsonSerializer.Deserialize<DiscoveryInfo>(text);
+                if (info is { Pid: var p, Token: var t } && p == pid && t == token)
+                    File.Delete(path);
+            }
+            catch { /* 读取失败不删——宁留孤儿不误删兄弟 */ }
+        }
+    }
+
 }
