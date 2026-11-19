@@ -11,17 +11,20 @@ public class App : IExtensionApplication
 
     private readonly AcadApp _app = new();
 
-    /// <summary>壳① — CAD 加载时六步真跑（cadCtx：真 Idle/真事务工厂/真 CadOp——§7.1.6 壳②③④）</summary>
+    private readonly CadMcp.Bridge.Execution.AcadIdleScheduler _idle = new();
+
+    /// <summary>壳① — CAD 加载时六步真跑（两段式：先 Initialize 建真 Executor，再构造 cadCtx 注入 Dispatcher）</summary>
     public void Initialize()
     {
-        var ctx = new CadMcp.Bridge.Dispatch.CadOpContext
+        _app.Initialize(Token, idleScheduler: _idle);          // 六步：Executor 用真 Idle 重建
+        var ctx = new CadMcp.Bridge.Dispatch.CadOpContext       // Initialize 后取新 Executor 引用
         {
             Executor = _app.Executor,
             Invoker = _app.Invoker,
             TxFactory = new CadMcp.Bridge.Execution.AcadTransactionFactory(),
             CadOp = (cmd, p) => CadOps.Execute(cmd, p),
         };
-        _app.Initialize(Token, cadCtx: ctx);
+        _app.AttachCadContext(ctx);                            // 六步后补挂 Dispatcher ctx
     }
 
     /// <summary>壳① — CAD 卸载时清理</summary>

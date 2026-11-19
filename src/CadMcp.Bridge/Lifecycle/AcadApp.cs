@@ -24,18 +24,19 @@ public sealed class AcadApp
         public void OnIdle(Action work) { /* 壳注入时挂 AutoCAD Application.Idle */ }
     }
 
-    public void Initialize(string token, int? fakePid = null, Dispatch.CadOpContext? cadCtx = null)
+    public void Initialize(string token, int? fakePid = null, Dispatch.CadOpContext? cadCtx = null, Execution.IIdleScheduler? idleScheduler = null)
     {
         Steps.Clear();
+        DispatcherToken = token;
         Steps.Add("step1-config");
+        if (idleScheduler is not null)
+            Executor = new MainThreadExecutor(idleScheduler);   // 壳注入真 Idle（M1.7 实测补——Inline 占位替换）
         Executor.Initialize();
         Steps.Add("step2-idle");
         Invoker.Initialize();
         Steps.Add("step3-doclock");
         var commandCount = BuildCommandTable();
-        Dispatcher = cadCtx is not null
-            ? new CommandDispatcher(BuildCommandDictionary(), token, cadCtx)
-            : new CommandDispatcher(BuildCommandDictionary(), token);
+        Dispatcher = new CommandDispatcher(BuildCommandDictionary(), token, cadCtx);
         Steps.Add($"step4-commands:{commandCount}");
         Transport.CreateReserved($"cad-mcp-{token}");
         Transport.StartAcceptLoop(frame => EnvelopeCodec.SerializeResponse(Dispatcher.Dispatch(frame)));
@@ -71,6 +72,16 @@ public sealed class AcadApp
             .GetTypes().Where(t => typeof(Commands.IAcadCommand).IsAssignableFrom(t) && !t.IsInterface)
             .Select(t => (Commands.IAcadCommand)Activator.CreateInstance(t)!)
             .ToDictionary(c => c.Name, c => c);
+
+    /// <summary>M1.7 — 六步后补挂 CadOpContext（两段式注入：真 Executor 引用在 Initialize 后才确定）</summary>
+    public void AttachCadContext(Dispatch.CadOpContext ctx)
+    {
+        Dispatcher = new CommandDispatcher(BuildCommandDictionary(), DispatcherToken, ctx);
+        Transport.StartAcceptLoop(frame => EnvelopeCodec.SerializeResponse(Dispatcher.Dispatch(frame)));   // 重挂帧处理器（指向新 Dispatcher）
+    }
+
+    /// <summary>Initialize 时保存的 token（AttachCadContext 重建 Dispatcher 用）</summary>
+    public string DispatcherToken { get; private set; } = "";
 
     /// <summary>薄桥㉓㉔ Terminate：停收单→Dispose（不 join）→自属清理（pid+token 双比对）</summary>
     public void Terminate(string token, int? fakePid = null)
