@@ -1,0 +1,133 @@
+using System.Text.Json;
+
+namespace CadMcp.Shared.Envelope;
+
+/// <summary>参数 schema 描述（每命令一份——方法表 42 条）</summary>
+public sealed class ParamSchema
+{
+    /// <summary>必填参数名 → 类型（"number"/"string"/"boolean"/"object"/"array"）</summary>
+    public required Dictionary<string, string> Required { get; init; }
+    /// <summary>可选参数名 → 类型</summary>
+    public Dictionary<string, string> Optional { get; init; } = new();
+}
+
+/// <summary>校验结果（McpError 承载——三段式输出）</summary>
+public sealed class ValidationError
+{
+    public List<string> Reasons { get; init; } = new();
+    public bool IsValid => Reasons.Count == 0;
+}
+
+/// <summary>SDP §4.6-D③ / M1.1-5 — SchemaValidator（四闸之一·薄桥⑦ schema 校验闸数据源）</summary>
+public static class SchemaValidator
+{
+    /// <summary>按 schema 校验 params（缺必填/类型错→逐项原因）</summary>
+    public static ValidationError Validate(Dictionary<string, object>? payload, ParamSchema schema)
+    {
+        var reasons = new List<string>();
+        if (schema.Required.Count == 0) return new ValidationError { Reasons = reasons };
+
+        if (payload is null || payload.Count == 0)
+        {
+            reasons.Add("params 缺失");
+            return new ValidationError { Reasons = reasons };
+        }
+
+        foreach (var (name, type) in schema.Required)
+        {
+            if (!payload.TryGetValue(name, out var value))
+            {
+                reasons.Add($"缺少必填参数 {name}");
+                continue;
+            }
+            if (!MatchesType(value, type))
+                reasons.Add($"参数 {name} 类型应为 {type}");
+        }
+
+        foreach (var (name, type) in schema.Optional)
+        {
+            if (payload.TryGetValue(name, out var value) && !MatchesType(value, type))
+                reasons.Add($"可选参数 {name} 类型应为 {type}");
+        }
+
+        return new ValidationError { Reasons = reasons };
+    }
+
+    /// <summary>JsonElement/object 双态类型匹配</summary>
+    private static bool MatchesType(object value, string type)
+    {
+        if (value is JsonElement je)
+            return je.ValueKind switch
+            {
+                JsonValueKind.Number => type == "number",
+                JsonValueKind.String => type == "string",
+                JsonValueKind.True or JsonValueKind.False => type == "boolean",
+                JsonValueKind.Object => type == "object",
+                JsonValueKind.Array => type == "array",
+                _ => false,
+            };
+        return type switch
+        {
+            "number" => value is double or int or float or decimal or long,
+            "string" => value is string,
+            "boolean" => value is bool,
+            "object" => value is Dictionary<string, object>,
+            "array" => value is System.Collections.IEnumerable,
+            _ => false,
+        };
+    }
+}
+
+/// <summary>方法表 42 条的参数 schema 注册表（M1.1-5 生成最小面——收窄版 Hatch/Dimension 收窄在 M3.1 schema 时体现）</summary>
+public static class ParamSchemas
+{
+    /// <summary>42 命令 → schema（逐条注册——缺注册的命令视为无参数校验）</summary>
+    public static IReadOnlyDictionary<string, ParamSchema> All { get; } = new Dictionary<string, ParamSchema>
+    {
+        // C 族（20）——只读，多为无参或轻参
+        ["health"] = new() { Required = new() },
+        ["get_doc_info"] = new() { Required = new() },
+        ["list_layers"] = new() { Required = new() },
+        ["list_blocks"] = new() { Required = new() },
+        ["list_layouts"] = new() { Required = new() },
+        ["list_text_styles"] = new() { Required = new() },
+        ["query_entities"] = new() { Required = new(), Optional = { ["entity_type"] = "string", ["layer"] = "string", ["color_index"] = "number", ["limit"] = "number" } },
+        ["get_entity"] = new() { Required = { ["handle"] = "string" } },
+        ["read_xdata"] = new() { Required = { ["handle"] = "string" } },
+        ["read_xrecord"] = new() { Required = { ["handle"] = "string" } },
+        ["search_text"] = new() { Required = { ["text"] = "string" } },
+        ["extract_device_list"] = new() { Required = new(), Optional = { ["block_name"] = "string", ["frame_filter"] = "string" } },
+        ["read_dwg_offline"] = new() { Required = { ["path"] = "string" } },
+        ["measure_distance"] = new() { Required = { ["p1"] = "object", ["p2"] = "object" } },
+        ["intersect_with"] = new() { Required = { ["handle"] = "string", ["target"] = "object" } },
+        ["point_in_poly"] = new() { Required = { ["point"] = "object", ["polygon"] = "array" } },
+        ["highlight_entities"] = new() { Required = { ["handles"] = "array" } },
+        ["zoom_extents"] = new() { Required = new() },
+        ["zoom_window"] = new() { Required = { ["p1"] = "object", ["p2"] = "object" } },
+        ["zoom_to_entity"] = new() { Required = { ["handle"] = "string" } },
+
+        // B 族（22）——写入，参数面按方法表
+        ["select_by_filter"] = new() { Required = { ["filter"] = "object" } },
+        ["create_line"] = new() { Required = { ["p1"] = "object", ["p2"] = "object" } },
+        ["create_circle"] = new() { Required = { ["center"] = "object", ["radius"] = "number" } },
+        ["create_arc"] = new() { Required = { ["center"] = "object", ["radius"] = "number", ["start_angle"] = "number", ["end_angle"] = "number" } },
+        ["create_polyline"] = new() { Required = { ["points"] = "array" } },
+        ["create_spline"] = new() { Required = { ["points"] = "array" } },
+        ["create_ellipse"] = new() { Required = { ["center"] = "object", ["major"] = "number", ["minor"] = "number" } },
+        ["create_hatch"] = new() { Required = { ["pattern"] = "string", ["boundary_handle"] = "string" }, Optional = { ["scale"] = "number", ["angle"] = "number" } },   // v1.0 收窄版
+        ["create_text"] = new() { Required = { ["text"] = "string", ["position"] = "object" }, Optional = { ["height"] = "number" } },
+        ["create_dimension"] = new() { Required = { ["p1"] = "object", ["p2"] = "object", ["dim_line_pos"] = "object" } },   // v1.0 收窄版：线性+对齐
+        ["create_block"] = new() { Required = { ["name"] = "string", ["entities"] = "array" } },
+        ["insert_block"] = new() { Required = { ["name"] = "string", ["position"] = "object" } },
+        ["block_intersect"] = new() { Required = { ["block_name"] = "string", ["target"] = "object" } },
+        ["set_layer_props"] = new() { Required = { ["layer"] = "string" }, Optional = { ["color"] = "number", ["visible"] = "boolean" } },
+        ["modify_entity"] = new() { Required = { ["handle"] = "string" }, Optional = { ["layer"] = "string", ["color"] = "number", ["text"] = "string", ["att_values"] = "object" } },   // 含块属性值 AttRef（B 用例主场景）
+        ["write_xdata"] = new() { Required = { ["handle"] = "string", ["app"] = "string", ["data"] = "array" } },
+        ["add_group"] = new() { Required = { ["name"] = "string", ["handles"] = "array" } },
+        ["delete_group"] = new() { Required = { ["name"] = "string" } },
+        ["create_dwg"] = new() { Required = { ["path"] = "string" } },
+        ["create_dwg2"] = new() { Required = { ["path"] = "string", ["template"] = "string" } },
+        ["set_entity_visibility"] = new() { Required = { ["handles"] = "array", ["visible"] = "boolean" } },
+        ["resume_batch"] = new() { Required = { ["batch_id"] = "string", ["decision"] = "string" } },   // rollback|stop|skip
+    };
+}
