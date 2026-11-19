@@ -32,11 +32,13 @@ public sealed class AcadApp
         // ④ 命令表构建（反射扫描 IAcadCommand → 字典）
         var commandCount = BuildCommandTable();
         Steps.Add($"step4-commands:{commandCount}");
-        // ⑤ Transport 选择并 Start（token→建管道→收单线程）
+        // ⑤ Transport 选择并 Start（token→建管道→收单线程）——前置：⑤ 依赖目录已建（①）与 Idle（②）就绪
         Transport.CreateReserved($"cad-mcp-{token}");
         Transport.StartAcceptLoop();
         Steps.Add("step5-transport");
-        // ⑥ 发现发布（TransportDiscovery.Write 原子写）
+        // ⑥ 发现发布（TransportDiscovery.Write 原子写）——前置：管道已建（⑤ Created）且收单已启动（③）
+        if (!Transport.Created) throw new InvalidOperationException("六步序违例：⑥ 发现发布先于 ⑤ 建管道——门牌先挂会致 server 扑空");
+        if (!Transport.AcceptLoopStarted) throw new InvalidOperationException("六步序违例：⑥ 发现发布先于 ⑤ 收单启动——门牌挂出但无人接单");
         Discovery.Write(new Shared.Discovery.DiscoveryInfo
         {
             Token = token,
