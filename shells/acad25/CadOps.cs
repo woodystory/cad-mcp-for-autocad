@@ -19,10 +19,12 @@ public static class CadOps
 
     private static object CreateLine(Dictionary<string, object> p)
     {
-        var x1 = GetDouble(p, "x1");
-        var y1 = GetDouble(p, "y1");
-        var x2 = GetDouble(p, "x2");
-        var y2 = GetDouble(p, "y2");
+        var p1 = (Dictionary<string, object>)p["p1"];
+        var p2 = (Dictionary<string, object>)p["p2"];
+        var x1 = GetDouble(p1, "x");
+        var y1 = GetDouble(p1, "y");
+        var x2 = GetDouble(p2, "x");
+        var y2 = GetDouble(p2, "y");
 
         var doc = Application.DocumentManager.MdiActiveDocument
                   ?? throw new InvalidOperationException("无活动文档");

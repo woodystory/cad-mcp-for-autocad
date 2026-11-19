@@ -88,6 +88,14 @@ public sealed class CommandDispatcher
         {
             resp = handler.Execute(req);
         }
+        catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd) && req.Cmd.StartsWith("create"))
+        {
+            // M1.7 骨架期直通：create 族真画线（壳 CadOps.Execute——真事务+真 CAD API）
+            var result = _ctx.Invoker.Invoke<object>(
+                tx => _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()),
+                _ctx.TxFactory);
+            resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["raw"] = result } };
+        }
         catch (NotImplementedException ex)
         {
             // 骨架阶段：未实现命令返回明确占位错误（M2.3/M3.1 填充后此分支消失）

@@ -24,7 +24,7 @@ public sealed class AcadApp
         public void OnIdle(Action work) { /* 壳注入时挂 AutoCAD Application.Idle */ }
     }
 
-    public void Initialize(string token, int? fakePid = null)
+    public void Initialize(string token, int? fakePid = null, Dispatch.CadOpContext? cadCtx = null)
     {
         Steps.Clear();
         Steps.Add("step1-config");
@@ -33,7 +33,9 @@ public sealed class AcadApp
         Invoker.Initialize();
         Steps.Add("step3-doclock");
         var commandCount = BuildCommandTable();
-        Dispatcher = new CommandDispatcher(BuildCommandDictionary(), token);
+        Dispatcher = cadCtx is not null
+            ? new CommandDispatcher(BuildCommandDictionary(), token, cadCtx)
+            : new CommandDispatcher(BuildCommandDictionary(), token);
         Steps.Add($"step4-commands:{commandCount}");
         Transport.CreateReserved($"cad-mcp-{token}");
         Transport.StartAcceptLoop(frame => EnvelopeCodec.SerializeResponse(Dispatcher.Dispatch(frame)));

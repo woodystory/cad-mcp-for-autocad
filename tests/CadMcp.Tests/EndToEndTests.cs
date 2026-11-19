@@ -22,10 +22,12 @@ public class EndToEndTests
         public List<(double x1, double y1, double x2, double y2)> Lines { get; } = new();
         public object DrawLine(string cmd, Dictionary<string, object> p)
         {
-            var x1 = ((System.Text.Json.JsonElement)p["x1"]).GetDouble();
-            var y1 = ((System.Text.Json.JsonElement)p["y1"]).GetDouble();
-            var x2 = ((System.Text.Json.JsonElement)p["x2"]).GetDouble();
-            var y2 = ((System.Text.Json.JsonElement)p["y2"]).GetDouble();
+            var p1 = (System.Text.Json.JsonElement)p["p1"];
+            var p2 = (System.Text.Json.JsonElement)p["p2"];
+            var x1 = p1.GetProperty("x").GetDouble();
+            var y1 = p1.GetProperty("y").GetDouble();
+            var x2 = p2.GetProperty("x").GetDouble();
+            var y2 = p2.GetProperty("y").GetDouble();
             Lines.Add((x1, y1, x2, y2));
             return new Dictionary<string, object> { ["handle"] = $"2A{Lines.Count:X3}", ["entity"] = "Line" };
         }
@@ -74,8 +76,9 @@ public class EndToEndTests
         var frame = """{"id":"e2e-1","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":100,"y":50}},"target":{"protocol":1,"pid":1,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
         var resp = d.Dispatch(frame);
         Assert.NotNull(resp);
-        // 九步链在 Dispatcher 内完成（无异常溢出）
-        Assert.True(resp.Error is not null || resp.Ok);
+        // M1.7 CadOp 直通后：create_line 走 FakeCad 真画线 → ok:true（原 NotImpl 占位断言已过时）
+        Assert.True(resp.Ok, resp.Error?.Message ?? "");
+        Assert.NotNull(resp.Result);
     }
 
     [Fact]
@@ -94,10 +97,8 @@ public class EndToEndTests
         {
             var result = invoker.Invoke<object>(tx => cad.DrawLine("create_line", new Dictionary<string, object>
             {
-                ["x1"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("0"),
-                ["y1"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("0"),
-                ["x2"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("100"),
-                ["y2"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("50"),
+                ["p1"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"x\":0,\"y\":0}"),
+                ["p2"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"x\":100,\"y\":50}"),
             }), factory);
             var dict = (Dictionary<string, object>)result;
             var handle = (string)dict["handle"];
