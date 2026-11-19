@@ -37,23 +37,8 @@ public class RealPipeTests
             }
         });
 
-        // 服务端线程：收单循环（等连接→逐帧 ProcessFrame→回写）
-        var serverTask = Task.Run(async () =>
-        {
-            var server = app.Transport.ServerStream!;
-            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await server.WaitForConnectionAsync(cts.Token);
-            var framing = new Framing();
-            for (var i = 0; i < 3; i++)
-            {
-                var frame = framing.ReadLine(server);
-                if (frame is null) break;
-                var resp = app.Transport.ProcessFrame(frame);
-                if (resp is not null) framing.WriteLine(server, resp);
-            }
-        });
-
-        await Task.WhenAll(clientTask, serverTask);
+        // 收单循环已内建（M1.7 StartAcceptLoop 后台线程：WaitForConnection→ReadLine→handler→WriteLine）
+        await clientTask;
         Assert.Equal(3, responses.Count);
         Assert.Contains("POLICY_LISP_DENIED", responses[0]);
         Assert.Contains("UNKNOWN_COMMAND", responses[1]);

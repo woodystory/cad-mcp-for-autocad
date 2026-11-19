@@ -58,7 +58,7 @@ public class HalfLineTimeoutTests
     public void Three_Chunks_Assemble_To_One_Frame()
     {
         // 三块分到达（真管道典型分块）——组装完整帧
-        var s = new ChunkyStream("{", "\"id\":\"p1\"", "}"));
+        var s = new ChunkyStream("{", "\"id\":\"p1\"", "}");
         var framing = new Framing();
         Assert.Equal("{\"id\":\"p1\"}", framing.ReadLine(s));
     }

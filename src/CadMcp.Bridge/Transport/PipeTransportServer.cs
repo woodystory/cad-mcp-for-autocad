@@ -28,12 +28,64 @@ public sealed class PipeTransportServer
 
     /// <summary>帧处理器（M1.6-1 接线：Dispatcher.Dispatch 收帧回调）</summary>
     private Func<string, string>? _frameHandler;
+    private Thread? _acceptThread;
+    private volatile bool _shutdown;
 
-    /// <summary>薄桥③ 收单线程启动——挂接帧处理器；后台线程 M1.5 接 Idle 后由壳启动（当前同步记录就绪态）</summary>
+    /// <summary>薄桥③ 收单线程启动——后台循环：WaitForConnection→ReadLine→handler→WriteLine（M1.7 实测补全）</summary>
     public void StartAcceptLoop(Func<string, string>? frameHandler = null)
     {
         _frameHandler = frameHandler;
-        AcceptLoopStarted = true;      // M1.5：此处起后台线程 WaitForConnection→ReadLine→Dispatch
+        if (_serverStream is null) throw new InvalidOperationException("管道未创建——先 CreateReserved");
+        _shutdown = false;
+        _acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "cad-mcp-accept" };
+        _acceptThread.Start();
+        AcceptLoopStarted = true;
+    }
+
+    /// <summary>收单循环：单客户端串行（§4.4-B 单实例）——断开后重建管道等下一连接</summary>
+    private void AcceptLoop()
+    {
+        while (!_shutdown)
+        {
+            try
+            {
+                var stream = _serverStream;
+                if (stream is null) return;
+                if (!stream.IsConnected)
+                {
+                    stream.WaitForConnection();          // 等客户端连接
+                }
+                var framing = new Framing();
+                while (stream.IsConnected && !_shutdown)
+                {
+                    var frame = framing.ReadLine(stream);   // 阻塞读——断开时返回 null/异常
+                    if (frame is null) break;
+                    var resp = _frameHandler?.Invoke(frame);
+                    if (resp is not null) framing.WriteLine(stream, resp);
+                }
+            }
+            catch (System.IO.IOException)
+            {
+                // 客户端断开——预期（短连接模型）
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[cad-mcp] 收单循环异常: {ex.Message}");
+            }
+            // 断开后重建管道等下一连接（短连接模型——每请求独立）
+            if (!_shutdown)
+            {
+                try
+                {
+                    _serverStream?.Dispose();
+                    _serverStream = new System.IO.Pipes.NamedPipeServerStream(
+                        _pipeName!, System.IO.Pipes.PipeDirection.InOut,
+                        1, System.IO.Pipes.PipeTransmissionMode.Byte,
+                        System.IO.Pipes.PipeOptions.Asynchronous);
+                }
+                catch { }
+            }
+        }
     }
 
     /// <summary>M1.6-1 — 单帧处理入口（收帧→帧处理器→响应帧）：模拟管道与真实管道共用</summary>
@@ -56,6 +108,7 @@ public sealed class PipeTransportServer
     /// <summary>M1.6-3 — 停收单+Dispose 管道（Terminate 序——不 join 收单线程）</summary>
     public void Close()
     {
+        _shutdown = true;
         try { _serverStream?.Dispose(); } catch { }
         _serverStream = null;
         Created = false;
