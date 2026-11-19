@@ -15,7 +15,7 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
         get
         {
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(appData, "cad-mcp");
+            return Path.Combine(appData, "cad-mcp", "discovery");   // SDP §7.1.4 产物表 #3：%LOCALAPPDATA%/cad-mcp/discovery/
         }
     }
 
