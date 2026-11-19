@@ -16,7 +16,7 @@
 | 10 | PAIRING_REQUIRED | 协议戳不匹配 | 网关与插件成对升级 |
 | 11 | TARGET_VERIFICATION_FAILED | 探测回执核验失败 | 重连或重新甄别 |
 | 12 | CONNECT_TIMEOUT | 无法连接目标 | CAD 未启动？先启动 CAD |
-| 13 | READ_TIMEOUT | 命令已启动执行不可取消 | 查询状态后再决定重试 |
+| 13 | READ_TIMEOUT | 读超时（queued 排队未启动→可安全取消重发；已启动→不可取消查状态） | 按 queued 标志分流：排队→重发；已启动→查状态 |
 | 14 | WRITE_TIMEOUT | 投递结果未知 | 查主机状态再决定重试 |
 | 15 | POLICY_READONLY | 只读模式拒绝写操作 | 提示用户放开只读模式 |
 | 16 | POLICY_LISP_DENIED | run_lisp 被安全策略硬拒 | 不重试（安全红线） |
