@@ -19,7 +19,7 @@ public sealed class InlineIdleScheduler : IIdleScheduler
 {
     public void OnIdle(Action work) { /* 壳注入时挂 AutoCAD Application.Idle */ }
 }
-    public DocumentInvoker Invoker { get; private set; } = new();
+    public DocumentInvoker Invoker { get; private set; } = new(() => true);   // 锁内复验——M1.5-3 端到端时绑定真实 target 检查
     public PipeTransportServer Transport { get; private set; } = new();
     public TransportDiscovery Discovery { get; private set; } = new();
 
