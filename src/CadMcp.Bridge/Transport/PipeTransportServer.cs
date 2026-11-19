@@ -26,10 +26,20 @@ public sealed class PipeTransportServer
     /// <summary>收单线程是否已启动（薄桥③）</summary>
     public bool AcceptLoopStarted { get; private set; }
 
-    /// <summary>薄桥③ 收单线程启动（后台——插件就绪时刻 = 原子动作 8/8；真实收单循环 M1.5 接 Idle 后填，当前记录就绪态供六步序断言）</summary>
-    public void StartAcceptLoop()
+    /// <summary>帧处理器（M1.6-1 接线：Dispatcher.Dispatch 收帧回调）</summary>
+    private Func<string, string>? _frameHandler;
+
+    /// <summary>薄桥③ 收单线程启动——挂接帧处理器；后台线程 M1.5 接 Idle 后由壳启动（当前同步记录就绪态）</summary>
+    public void StartAcceptLoop(Func<string, string>? frameHandler = null)
     {
+        _frameHandler = frameHandler;
         AcceptLoopStarted = true;      // M1.5：此处起后台线程 WaitForConnection→ReadLine→Dispatch
+    }
+
+    /// <summary>M1.6-1 — 单帧处理入口（收帧→帧处理器→响应帧）：模拟管道与真实管道共用</summary>
+    public string? ProcessFrame(string frame)
+    {
+        return _frameHandler?.Invoke(frame);
     }
 
     /// <summary>M1.3-5 暴露流给帧往返冒烟</summary>
