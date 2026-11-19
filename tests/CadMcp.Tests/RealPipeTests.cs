@@ -8,12 +8,13 @@ namespace CadMcp.Tests;
 /// <summary>M1.6-4 真实 NamedPipe 端到端（#13-①）—— NamedPipeServerStream/ClientStream 真内核管道（非 MemoryStream）</summary>
 public class RealPipeTests
 {
+    private static int _seq2 = 0;
     [Fact]
     public async Task Real_Pipe_RoundTrip_Three_Frames()
     {
         var pipeName = $"cad-mcp-e2e-{Guid.NewGuid():N}";
         var app = new AcadApp();
-        app.Initialize(pipeName);          // 管道名=token（Initialize 内 CreateReserved）
+        app.Initialize(pipeName, fakePid: 20000 + System.Threading.Interlocked.Increment(ref _seq2));          // 管道名=token（Initialize 内 CreateReserved）
         Assert.True(app.Transport.Created);
 
         // 客户端线程：连真管道→发 3 帧→收 3 响应

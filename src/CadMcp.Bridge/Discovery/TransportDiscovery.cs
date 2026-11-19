@@ -40,7 +40,23 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
     {
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, json);
-        File.Move(tmp, path, overwrite: true);   // 原子覆盖（.NET Core 3.0+）——替代 Replace/Move 分支（并行下 File.Exists+Replace 有 TOCTOU 竞态）
+        // 跨进程并发写（实测发现：CAD 薄桥与测试/多进程同时写年度别名文件）——重试 3 次×150ms
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(tmp, path, overwrite: true);
+                break;
+            }
+            catch (IOException) when (attempt < 2)
+            {
+                Thread.Sleep(150);               // 另一进程持有目标句柄——等待重试
+            }
+            catch (UnauthorizedAccessException) when (attempt < 2)
+            {
+                Thread.Sleep(150);               // 同上（共享冲突的另一种表现）
+            }
+        }
     }
 
     /// <summary>M1.6 测试辅助：per-pid 文件是否存在</summary>

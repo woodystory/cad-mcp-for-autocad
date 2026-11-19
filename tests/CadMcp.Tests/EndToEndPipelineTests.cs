@@ -11,10 +11,12 @@ namespace CadMcp.Tests;
 public class EndToEndPipelineTests
 {
     private static int _seq = 0;
+    private static int _pidSeq = 50000;
+    private static int _pidSeq2 = 60000;
     private static AcadApp NewApp()
     {
         var app = new AcadApp();
-        app.Initialize($"tok-e2e-{System.Threading.Interlocked.Increment(ref _seq)}");   // 唯一 token=唯一管道名（防并行冲突）
+        app.Initialize($"tok-e2e-{System.Threading.Interlocked.Increment(ref _seq)}", fakePid: System.Threading.Interlocked.Increment(ref _seq) + 10000);   // 唯一 token=唯一管道名（防并行冲突）
         return app;
     }
 

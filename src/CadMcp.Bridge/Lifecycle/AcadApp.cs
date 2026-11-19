@@ -24,7 +24,7 @@ public sealed class AcadApp
         public void OnIdle(Action work) { /* 壳注入时挂 AutoCAD Application.Idle */ }
     }
 
-    public void Initialize(string token)
+    public void Initialize(string token, int? fakePid = null)
     {
         Steps.Clear();
         Steps.Add("step1-config");
@@ -43,14 +43,14 @@ public sealed class AcadApp
         Discovery.Write(new Shared.Discovery.DiscoveryInfo
         {
             Token = token,
-            Pid = Environment.ProcessId,
+            Pid = fakePid ?? Environment.ProcessId,
             ProcessStartUtc = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime(),
             Transport = "pipe",
             Endpoint = $"cad-mcp-{token}",
             AcadVersion = "2025",
         });
         Steps.Add("step6-discovery");
-        _pid = Environment.ProcessId;
+        _pid = fakePid ?? Environment.ProcessId;
     }
 
     private int _pid;
@@ -71,9 +71,9 @@ public sealed class AcadApp
             .ToDictionary(c => c.Name, c => c);
 
     /// <summary>薄桥㉓㉔ Terminate：停收单→Dispose（不 join）→自属清理（pid+token 双比对）</summary>
-    public void Terminate(string token)
+    public void Terminate(string token, int? fakePid = null)
     {
-        Discovery.RemoveSelf(Environment.ProcessId, token);
+        Discovery.RemoveSelf(fakePid ?? Environment.ProcessId, token);
         Transport.Close();      // 停收单语义占位（真实 Dispose 在 acad25 壳——IExtensionApplication.Terminate）
     }
 
