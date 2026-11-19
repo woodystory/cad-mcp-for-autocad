@@ -43,7 +43,7 @@ public class ToolCommandMapTests
     [Fact]
     public void CommandFor_Unknown_Tool_Returns_Null()
     {
-        Assert.Null(ToolCommandMap.CommandFor("dwg_not_exist"));
-        Assert.Equal("create_line", ToolCommandMap.CommandFor("dwg_create_line"));
+        Assert.Null(ToolCommandMap.CommandFor("acad_not_exist"));
+        Assert.Equal("create_line", ToolCommandMap.CommandFor("acad_create_line"));
     }
 }

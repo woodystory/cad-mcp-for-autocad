@@ -68,7 +68,7 @@ LLM 收到错误码后，先判断它属于哪一类——**类决定重试策�
 
 **LLM 收到 paused 回执后的动作**：向用户如实转述失败原因与三选项
 （①回退 ②停止保留 ③跳过继续），等待用户选择；
-用户选择后调用 dwg_resume_batch 工具（参数 batch_id + decision），
+用户选择后调用 acad_resume_batch 工具（参数 batch_id + decision），
 薄桥重锁文档、恢复上下文、执行决策。
 
 载荷细节见 SDP §6.3（paused 回执结构与 resume_batch 校验链）。
