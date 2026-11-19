@@ -6,11 +6,16 @@ namespace CadMcp.Bridge.Execution;
 /// <summary>SDP §7.1.6 壳③ — 真事务工厂（M1.7-D3）：AutoCAD TransactionManager → ICadTransaction</summary>
 public sealed class AcadTransactionFactory : ICadTransactionFactory
 {
+    /// <summary>文档锁对象（M1.7 实测补——Idle 上下文写操作必须 LockDocument，否则 eLockViolation）</summary>
+    private Autodesk.AutoCAD.ApplicationServices.DocumentLock? _docLock;
+
     public ICadTransaction Begin()
     {
-        var db = Application.DocumentManager.MdiActiveDocument.Database;
-        var tr = db.TransactionManager.StartTransaction();
-        return new AcadTransaction(tr);
+        var doc = Application.DocumentManager.MdiActiveDocument
+                  ?? throw new InvalidOperationException("无活动文档");
+        _docLock = doc.LockDocument();              // ⑮ LockDocument——写资格（SDP ⑮ 设计落地）
+        var tr = doc.Database.TransactionManager.StartTransaction();
+        return new AcadTransaction(tr, _docLock);
     }
 }
 
@@ -18,11 +23,20 @@ public sealed class AcadTransactionFactory : ICadTransactionFactory
 public sealed class AcadTransaction : ICadTransaction
 {
     private readonly Autodesk.AutoCAD.DatabaseServices.Transaction _tr;
-    public AcadTransaction(Autodesk.AutoCAD.DatabaseServices.Transaction tr) => _tr = tr;
+    private readonly Autodesk.AutoCAD.ApplicationServices.DocumentLock? _docLock;
+    public AcadTransaction(Autodesk.AutoCAD.DatabaseServices.Transaction tr, Autodesk.AutoCAD.ApplicationServices.DocumentLock? docLock = null)
+    {
+        _tr = tr;
+        _docLock = docLock;
+    }
 
     public T Run<T>(Func<T> work) => work();      // work 闭包内直接用 Application.DocumentManager...（事务已 Start）
 
     public void Commit() => _tr.Commit();
     public void Rollback() => _tr.Abort();         // UNDO 零痕迹 = Abort
-    public void Dispose() => _tr.Dispose();
+    public void Dispose()
+    {
+        _tr.Dispose();
+        _docLock?.Dispose();                       // 释放文档锁
+    }
 }
