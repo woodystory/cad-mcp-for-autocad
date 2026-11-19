@@ -85,6 +85,25 @@ public sealed class MainThreadExecutor
         }
     }
 
+
+    /// <summary>M1.7 实测补——同步主线程执行（收单线程调用：Enqueue→Idle 主线程跑→Wait→结果）——acdbmgd 主线程铁律</summary>
+    public T ExecuteOnMainThread<T>(Func<T> work, int timeoutMs = 30000)
+    {
+        var done = new ManualResetEventSlim(false);
+        T result = default!;
+        Exception? error = null;
+        Enqueue(() =>
+        {
+            try { result = work(); }
+            catch (Exception ex) { error = ex; }
+            finally { done.Set(); }
+        });
+        if (!done.Wait(timeoutMs))
+            throw new TimeoutException($"主线程执行超时（{timeoutMs}ms）——排队任务未获 Idle 调度");
+        if (error is not null) throw error;
+        return result;
+    }
+
     /// <summary>测试/状态查询：当前排队数</summary>
     public int QueuedCount { get { lock (_gate) { return _queue.Count; } } }
 }

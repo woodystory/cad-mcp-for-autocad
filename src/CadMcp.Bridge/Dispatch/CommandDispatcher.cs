@@ -90,11 +90,12 @@ public sealed class CommandDispatcher
         }
         catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd) && req.Cmd.StartsWith("create"))
         {
-            // M1.7 骨架期直通：create 族真画线（壳 CadOps.Execute——真事务+真 CAD API）
-            var result = _ctx.Invoker.Invoke<object>(
-                tx => _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()),
-                _ctx.TxFactory);
-            resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["raw"] = result } };
+            // M1.7 骨架期直通：create 族真画线——经主线程执行（acdbmgd 主线程铁律：Idle 队列 Enqueue→Wait）
+            var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>
+                _ctx.Invoker.Invoke<object>(
+                    tx => _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()),
+                    _ctx.TxFactory));
+            resp = new McpResponse { Id = req.Id, Ok = true, Result = result is Dictionary<string, object> d ? d : new Dictionary<string, object> { ["raw"] = result } };
         }
         catch (NotImplementedException ex)
         {

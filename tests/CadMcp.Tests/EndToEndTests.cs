@@ -74,9 +74,12 @@ public class EndToEndTests
         // M1.5-3 的最小端到端 = Dispatcher 层已就绪，create_line 真画线待 M2.3 Handler 实现
         // 此处验证：帧进→九步全过→（NotImpl 占位）——真实画线断言 M2.3 后补
         var frame = """{"id":"e2e-1","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":100,"y":50}},"target":{"protocol":1,"pid":1,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
+        // 直通分支走 ExecuteOnMainThread（Enqueue 等 Idle）——后台触发 Idle
+        var fireTask = Task.Run(() => { Thread.Sleep(100); idle.Fire(); });
         var resp = d.Dispatch(frame);
+        fireTask.Wait();
         Assert.NotNull(resp);
-        // M1.7 CadOp 直通后：create_line 走 FakeCad 真画线 → ok:true（原 NotImpl 占位断言已过时）
+        // M1.7 CadOp 直通后：create_line 走 FakeCad 真画线 → ok:true
         Assert.True(resp.Ok, resp.Error?.Message ?? "");
         Assert.NotNull(resp.Result);
     }
