@@ -19,12 +19,10 @@ public static class CadOps
 
     private static object CreateLine(Dictionary<string, object> p)
     {
-        var p1 = (Dictionary<string, object>)p["p1"];
-        var p2 = (Dictionary<string, object>)p["p2"];
-        var x1 = GetDouble(p1, "x");
-        var y1 = GetDouble(p1, "y");
-        var x2 = GetDouble(p2, "x");
-        var y2 = GetDouble(p2, "y");
+        var x1 = GetDouble(p, "p1", "x");
+        var y1 = GetDouble(p, "p1", "y");
+        var x2 = GetDouble(p, "p2", "x");
+        var y2 = GetDouble(p, "p2", "y");
 
         var doc = Application.DocumentManager.MdiActiveDocument
                   ?? throw new InvalidOperationException("无活动文档");
@@ -45,10 +43,18 @@ public static class CadOps
         };
     }
 
-    private static double GetDouble(Dictionary<string, object> p, string key)
+    /// <summary>嵌套取值：params.point.x——JsonElement/Dictionary 双态兼容</summary>
+    private static double GetDouble(Dictionary<string, object> p, string outer, string inner)
     {
-        if (!p.TryGetValue(key, out var v)) throw new ArgumentException($"缺少参数 {key}");
-        if (v is System.Text.Json.JsonElement je) return je.GetDouble();
-        return Convert.ToDouble(v);
+        if (!p.TryGetValue(outer, out var v)) throw new ArgumentException($"缺少参数 {outer}");
+        if (v is System.Text.Json.JsonElement je)
+        {
+            if (je.ValueKind == System.Text.Json.JsonValueKind.Object)
+                return je.GetProperty(inner).GetDouble();
+            return je.GetDouble();
+        }
+        if (v is Dictionary<string, object> d && d.TryGetValue(inner, out var inner2))
+            return Convert.ToDouble(inner2);
+        throw new ArgumentException($"参数 {outer}.{inner} 类型异常");
     }
 }
