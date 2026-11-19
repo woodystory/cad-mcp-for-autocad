@@ -42,7 +42,7 @@ LLM 收到错误码后，先判断它属于哪一类——**类决定重试策�
 | unauthorized | token 不符 | 读发现文件取正确 token 重试 | [自愈类]
 | UNKNOWN_COMMAND | 命令未注册 | tools/list 核对 | [自愈类]
 | INVALID_PARAMS | 参数非法 | 按 error.recovery 修正参数重试 | [自愈类]
-| TARGET_LOST | 目标进程死/PID 复用 | 重新甄别（list→switch） | [重绑定类]
+| TARGET_LOST | 目标进程死/PID 复用 | 重新甄别（list→switch→verify）后重发 | [重绑定类]
 | TARGET_CHANGED | generation 变/活动图变 | 重新绑定后重发 | [重绑定类]
 | AMBIGUOUS_TARGET | 多实例候选 | 按 id: 寻址精确指定 |
 | TARGET_UNCONFIRMED | 未确认目标 | 先 health 确认 | [重绑定类]
@@ -51,7 +51,7 @@ LLM 收到错误码后，先判断它属于哪一类——**类决定重试策�
 | PAIRING_REQUIRED | 协议戳不匹配 | 网关与插件成对升级 | [重绑定类]
 | TARGET_VERIFICATION_FAILED | 探测回执核验失败 | 重连或重甄别 | [重绑定类]
 | CONNECT_TIMEOUT | 连接失败 | CAD 未启动？先启动 CAD | [自愈类]
-| READ_TIMEOUT | 已启动不可取消 | 查状态再重试写 |
+| READ_TIMEOUT | 读超时（queued 排队未启动→可安全取消重发；已启动→不可取消查状态） | 按 queued 标志分流：排队→重发；已启动→查状态 |
 | WRITE_TIMEOUT | 投递未知 | 查主机状态再重试 |
 | POLICY_READONLY | 只读模式拒写 | 提示用户放开只读 | [用户决策类]
 | POLICY_LISP_DENIED | run_lisp 硬拒 | 不重试（安全红线） | [红线类]
