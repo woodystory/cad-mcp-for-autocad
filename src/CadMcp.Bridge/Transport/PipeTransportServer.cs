@@ -45,6 +45,14 @@ public sealed class PipeTransportServer
     /// <summary>M1.3-5 暴露流给帧往返冒烟</summary>
     internal System.IO.Pipes.NamedPipeServerStream? ServerStream => _serverStream;
 
+    /// <summary>M1.6-4 — 等待连接（真实管道测试/壳收单循环用）</summary>
+    public async Task WaitForConnectionAsync(TimeSpan timeout)
+    {
+        if (_serverStream is null) throw new InvalidOperationException("管道未创建——先 CreateReserved");
+        using var cts = new System.Threading.CancellationTokenSource(timeout);
+        await _serverStream.WaitForConnectionAsync(cts.Token);
+    }
+
     /// <summary>M1.6-3 — 停收单+Dispose 管道（Terminate 序——不 join 收单线程）</summary>
     public void Close()
     {
