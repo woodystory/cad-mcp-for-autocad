@@ -30,12 +30,13 @@ public class FramingTests
     }
 
     [Fact]
-    public void Oversize_Frame_Throws()
+    public void Oversize_Read_Throws()
     {
-        var ms = new MemoryStream();
+        // 读侧限流：16MB 无 \n → FrameTooLargeException
+        var big = new string('x', (int)FramingLimits.RequestBytes + 10);
+        var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(big));
         var framing = new Framing();
-        var big = new string('x', (int)FramingLimits.RequestBytes + 1);
-        Assert.Throws<Framing.FrameTooLargeException>(() => framing.WriteLine(ms, big));
+        Assert.Throws<Framing.FrameTooLargeException>(() => framing.ReadLine(ms));
     }
 
     [Fact]

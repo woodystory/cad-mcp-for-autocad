@@ -23,8 +23,14 @@ public sealed class PipeTransportServer
         Created = true;
     }
 
-    /// <summary>薄桥③ 收单线程启动（后台——插件就绪时刻 = 原子动作 8/8）</summary>
-    public void StartAcceptLoop() => throw new NotImplementedException("M1.3-3 — SDP §7.1.3③");
+    /// <summary>收单线程是否已启动（薄桥③）</summary>
+    public bool AcceptLoopStarted { get; private set; }
+
+    /// <summary>薄桥③ 收单线程启动（后台——插件就绪时刻 = 原子动作 8/8；真实收单循环 M1.5 接 Idle 后填，当前记录就绪态供六步序断言）</summary>
+    public void StartAcceptLoop()
+    {
+        AcceptLoopStarted = true;      // M1.5：此处起后台线程 WaitForConnection→ReadLine→Dispatch
+    }
 
     /// <summary>M1.3-5 暴露流给帧往返冒烟</summary>
     internal System.IO.Pipes.NamedPipeServerStream? ServerStream => _serverStream;
