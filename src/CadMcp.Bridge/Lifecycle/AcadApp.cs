@@ -12,7 +12,13 @@ public sealed class AcadApp
     public List<string> Steps { get; } = new();
 
     public CommandDispatcher Dispatcher { get; private set; } = new(new Dictionary<string, Commands.IAcadCommand>(), "");
-    public MainThreadExecutor Executor { get; private set; } = new();
+    public MainThreadExecutor Executor { get; private set; } = new(new InlineIdleScheduler());
+
+/// <summary>骨架期 Inline scheduler（真实 AutoCAD Idle 挂接由 acad25 壳注入——M1.6）</summary>
+public sealed class InlineIdleScheduler : IIdleScheduler
+{
+    public void OnIdle(Action work) { /* 壳注入时挂 AutoCAD Application.Idle */ }
+}
     public DocumentInvoker Invoker { get; private set; } = new();
     public PipeTransportServer Transport { get; private set; } = new();
     public TransportDiscovery Discovery { get; private set; } = new();

@@ -1,0 +1,90 @@
+namespace CadMcp.Bridge.Execution;
+
+/// <summary>Idle 挂接抽象（测试注入 FakeIdle；生产由 acad25 壳注入 AutoCAD Idle 事件）</summary>
+public interface IIdleScheduler
+{
+    /// <summary>CAD 空闲时回调（Idle 事件）——实现方保证在 CAD 主线程触发</summary>
+    void OnIdle(Action work);
+}
+
+/// <summary>SDP §4.4-D / M1.5-1 — MainThreadExecutor（薄桥⑭）：Idle 队列三态 CAS</summary>
+public sealed class MainThreadExecutor
+{
+    /// <summary>队列项三态：Queued（排队未启动）/ Running（已启动不可取消）/ Done</summary>
+    public enum JobState { Queued, Running, Done }
+
+    public sealed class Job
+    {
+        public Guid Id { get; init; } = Guid.NewGuid();
+        public Action Work { get; set; } = () => { };
+        public JobState State { get; internal set; } = JobState.Queued;
+    }
+
+    private readonly object _gate = new();
+    private readonly Queue<Job> _queue = new();
+    private readonly IIdleScheduler _scheduler;
+    private Job? _current;
+
+    public MainThreadExecutor(IIdleScheduler scheduler) => _scheduler = scheduler;
+
+    public void Initialize()
+    {
+        // Idle 挂接：CAD 空闲时 drain 队列（真实挂接由壳注入 scheduler——此处注册 drain 回调）
+        _scheduler.OnIdle(Drain);
+    }
+
+    /// <summary>入队（排队）</summary>
+    public Job Enqueue(Action work)
+    {
+        lock (_gate)
+        {
+            var job = new Job { Work = work };
+            _queue.Enqueue(job);
+            return job;
+        }
+    }
+
+    /// <summary>取消——三态 CAS：Queued→移除成功；Running/Done→拒绝</summary>
+    public bool TryCancel(Job job)
+    {
+        lock (_gate)
+        {
+            if (job.State != JobState.Queued) return false;      // 已启动/已完成 → 拒
+            var remaining = new Queue<Job>(_queue.Where(j => j != job));
+            _queue.Clear();
+            foreach (var j in remaining) _queue.Enqueue(j);
+            return true;                                          // 未启动 → 取消成功
+        }
+    }
+
+    /// <summary>Idle 时逐个 drain（单实例串行——§4.4-B）</summary>
+    public void Drain()
+    {
+        while (true)
+        {
+            Job? job = null;
+            lock (_gate)
+            {
+                if (_queue.Count == 0) return;
+                job = _queue.Dequeue();
+                job.State = JobState.Running;      // CAS：排队→运行（此处后不可取消）
+                _current = job;
+            }
+            try
+            {
+                job.Work();                        // CAD 主线程执行
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    job.State = JobState.Done;
+                    _current = null;
+                }
+            }
+        }
+    }
+
+    /// <summary>测试/状态查询：当前排队数</summary>
+    public int QueuedCount { get { lock (_gate) { return _queue.Count; } } }
+}
