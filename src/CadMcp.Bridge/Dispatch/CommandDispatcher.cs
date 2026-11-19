@@ -1,22 +1,117 @@
 using CadMcp.Shared.Envelope;
+using CadMcp.Shared.Errors;
 
 namespace CadMcp.Bridge.Dispatch;
 
-/// <summary>SDP §4.4-C / 薄桥⑥-⑩ — 九步流水线（auth→四闸→分流→过滤回执）</summary>
+/// <summary>SDP §4.4-C / M1.4 — 九步流水线（parse→token→四闸→分流→执行→过滤回执）</summary>
 public sealed class CommandDispatcher
 {
-    /// <summary>薄桥⑥ token 比对（快速失败不进九步）</summary>
-    public bool CheckToken(string auth, string expected) => throw new NotImplementedException("M1.4 — SDP §7.1.3⑥");
+    private readonly Dictionary<string, Commands.IAcadCommand> _commands;
+    private readonly string _expectedToken;
 
-    /// <summary>薄桥⑦ 四闸：run_lisp/send_code/字典命中/schema 校验</summary>
-    public McpError? RunGates(McpRequest req) => throw new NotImplementedException("M1.4 — SDP §7.1.3⑦");
+    public CommandDispatcher(Dictionary<string, Commands.IAcadCommand> commands, string expectedToken)
+    {
+        _commands = commands;
+        _expectedToken = expectedToken;
+    }
 
-    /// <summary>薄桥⑧ 九步流水线主入口</summary>
-    public McpResponse Dispatch(string frame) => throw new NotImplementedException("M1.4 — SDP §7.1.3⑧");
+    /// <summary>薄桥⑥ token 比对（快速失败不进九步——unauthorized）</summary>
+    public bool CheckToken(string auth, string expected) => auth == expected;
 
-    /// <summary>薄桥⑨ 双重校验（锁外 preflight + 锁内复验）</summary>
-    public bool Revalidate(McpRequest req) => throw new NotImplementedException("M1.4 — SDP §7.1.3⑨");
+    /// <summary>薄桥⑦ 四闸（顺序执行·首个命中即拒）：run_lisp 硬拒 → send_code 占位 → 字典命中 → schema 校验</summary>
+    public McpError? RunGates(McpRequest req)
+    {
+        // 闸 1：run_lisp 硬拒（LispExecutionPolicy——安全红线，永不放行）
+        if (req.Cmd == "run_lisp")
+            return new McpError { Code = "POLICY_LISP_DENIED", Message = "run_lisp 被安全策略硬拒", Recovery = "不重试（安全红线）" };
 
-    /// <summary>薄桥⑩ 隐私过滤+回执组装</summary>
-    public McpResponse Sanitize(McpResponse resp) => throw new NotImplementedException("M1.4 — SDP §7.1.3⑩");
+        // 闸 2：send_code 未使能占位拒（v1.0 无使能开关——恒拒）
+        if (req.Cmd == "send_code")
+            return new McpError { Code = "POLICY_SENDCODE_DISABLED", Message = "send_code 未使能", Recovery = "不重试（安全红线）" };
+
+        // 闸 3：命令字典命中（未注册→unknown command）
+        if (!_commands.ContainsKey(req.Cmd))
+            return new McpError { Code = "UNKNOWN_COMMAND", Message = "命令未注册", Recovery = "tools/list 核对命令名" };
+
+        // 闸 4：SchemaValidator 参数校验（INVALID_PARAMS——四闸最后一道）
+        var schema = ParamSchemas.All.TryGetValue(req.Cmd, out var s) ? s : null;
+        if (schema is not null)
+        {
+            var result = SchemaValidator.Validate(req.Params, schema);
+            if (!result.IsValid)
+                return new McpError
+                {
+                    Code = "INVALID_PARAMS",
+                    Message = "参数非法: " + string.Join("; ", result.Reasons),
+                    Recovery = "按 recovery 字段修正参数重试",
+                };
+        }
+        return null;   // 四闸全过
+    }
+
+    /// <summary>薄桥⑧ 九步流水线主入口（M1.4 骨架——分流到 Handler 在 M2.3/M3.1 填实现）</summary>
+    public McpResponse Dispatch(string frame)
+    {
+        // ① parse（NDJSON 一行 → McpRequest——解析失败 INVALID_PARAMS）
+        McpRequest? req;
+        try
+        {
+            req = EnvelopeCodec.DeserializeRequest(frame);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new McpResponse { Id = "", Ok = false, Error = new McpError { Code = "INVALID_PARAMS", Message = "信封解析失败", Recovery = "检查 NDJSON 格式" } };
+        }
+        if (req is null)
+            return new McpResponse { Id = "", Ok = false, Error = new McpError { Code = "INVALID_PARAMS", Message = "信封为空", Recovery = "检查帧内容" } };
+
+        // ② token 比对（⑥）
+        if (!CheckToken(req.AuthToken, _expectedToken))
+            return new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "unauthorized", Message = "鉴权 token 不符", Recovery = "读发现文件取正确 token 重试" } };
+
+        // ③ 四闸（⑦）
+        var gateError = RunGates(req);
+        if (gateError is not null)
+            return new McpResponse { Id = req.Id, Ok = false, Error = gateError };
+
+        // ④⑤ 双重校验（⑨——锁外 preflight；锁内复验由 DocumentInvoker.Invoke 内承担，M1.5 接入）
+        if (!Revalidate(req))
+            return new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "TARGET_CHANGED", Message = "目标已变化", Recovery = "重新绑定后重发" } };
+
+        // ⑥ 分流执行（命令表命中 → Handler.Execute——NotImpl 阶段返回占位响应）
+        var handler = _commands[req.Cmd];
+        McpResponse resp;
+        try
+        {
+            resp = handler.Execute(req);
+        }
+        catch (NotImplementedException ex)
+        {
+            // 骨架阶段：未实现命令返回明确占位错误（M2.3/M3.1 填充后此分支消失）
+            resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "UNKNOWN_COMMAND", Message = $"命令已注册但未实现: {ex.Message}", Recovery = "等待对应里程碑实现" } };
+        }
+
+        // ⑦⑧⑨ 隐私过滤+回执组装（⑩）
+        return Sanitize(resp);
+    }
+
+    /// <summary>薄桥⑨ 双重校验（锁外 preflight 部分——target 协议戳 presence 检查；锁内复验 M1.5 接入）</summary>
+    public bool Revalidate(McpRequest req)
+    {
+        // M1.4 最小实现：写命令必须带 target（写前验证纪律——DOCUMENT_UNCONFIRMED 语义前置）
+        var isWrite = ParamSchemas.All.TryGetValue(req.Cmd, out var schema) && schema.Required.Count > 0
+                      && req.Cmd.StartsWith("create") || req.Cmd == "modify_entity" || req.Cmd == "write_xdata"
+                      || req.Cmd == "set_layer_props" || req.Cmd == "add_group" || req.Cmd == "delete_group"
+                      || req.Cmd == "insert_block" || req.Cmd == "set_entity_visibility" || req.Cmd == "resume_batch";
+        if (isWrite && req.Target is null)
+            return false;
+        return true;
+    }
+
+    /// <summary>薄桥⑩ 隐私过滤+回执组装（M1.4 最小实现：路径脱敏占位——完整规则 M2.3 查询类接入时补）</summary>
+    public McpResponse Sanitize(McpResponse resp)
+    {
+        // 路径脱敏占位：result 中含本地路径字段时替换（M2.3 实现完整规则）
+        return resp;
+    }
 }

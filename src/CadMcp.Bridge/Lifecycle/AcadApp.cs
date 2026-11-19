@@ -11,7 +11,7 @@ public sealed class AcadApp
     /// <summary>启动步骤追踪（测试断言用——六步每步可达）</summary>
     public List<string> Steps { get; } = new();
 
-    public CommandDispatcher Dispatcher { get; private set; } = new();
+    public CommandDispatcher Dispatcher { get; private set; } = new(new Dictionary<string, Commands.IAcadCommand>(), "");
     public MainThreadExecutor Executor { get; private set; } = new();
     public DocumentInvoker Invoker { get; private set; } = new();
     public PipeTransportServer Transport { get; private set; } = new();
@@ -29,8 +29,9 @@ public sealed class AcadApp
         // ③ DocumentInvoker.Initialize（文档锁对象）
         Invoker.Initialize();
         Steps.Add("step3-doclock");
-        // ④ 命令表构建（反射扫描 IAcadCommand → 字典）
+        // ④ 命令表构建（反射扫描 IAcadCommand → 字典）——Dispatcher 绑定命令表+token
         var commandCount = BuildCommandTable();
+        Dispatcher = new CommandDispatcher(BuildCommandDictionary(), token);
         Steps.Add($"step4-commands:{commandCount}");
         // ⑤ Transport 选择并 Start（token→建管道→收单线程）——前置：⑤ 依赖目录已建（①）与 Idle（②）就绪
         Transport.CreateReserved($"cad-mcp-{token}");
@@ -59,6 +60,13 @@ public sealed class AcadApp
             .Count();
         return count;
     }
+
+    /// <summary>命令字典（Name → Handler 实例）</summary>
+    public Dictionary<string, Commands.IAcadCommand> BuildCommandDictionary()
+        => typeof(Commands.IAcadCommand).Assembly
+            .GetTypes().Where(t => typeof(Commands.IAcadCommand).IsAssignableFrom(t) && !t.IsInterface)
+            .Select(t => (Commands.IAcadCommand)Activator.CreateInstance(t)!)
+            .ToDictionary(c => c.Name, c => c);
 
     /// <summary>薄桥㉓ Terminate：停收单→Dispose（不 join）→删自属发现文件</summary>
     public void Terminate(string token)
