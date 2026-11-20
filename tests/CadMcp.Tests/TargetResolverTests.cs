@@ -89,6 +89,30 @@ public class TargetResolverTests : IDisposable
         Assert.Empty(result);                                  // 双因子剔（启动时间不符）
     }
 
+
+    [Fact]
+    public void Ambiguous_Error_Carries_Recovery()
+    {
+        var a = MakeInfo(Environment.ProcessId);
+        Write(a);
+        var b = MakeInfo(Environment.ProcessId, "tok-b");
+        Write(b);
+        // 多候选（构造见 Multi 用例说明）——此处直验 Recovery 生成语义
+        var text = CadMcp.Server.Discovery.ResolveResult.BuildRecovery("AMBIGUOUS_TARGET", 2);
+        Assert.Contains("2 个运行中的 AutoCAD", text);
+        Assert.Contains("pid:", text);                                     // 指引含 pid 指定
+        Assert.Contains("year:", text);                                    // 指引含 year 指定
+    }
+
+    [Fact]
+    public void NotFound_Error_Carries_Recovery()
+    {
+        var r = _resolver.Resolve("pid:8888");
+        Assert.NotNull(r.Recovery);
+        Assert.Contains("启动 AutoCAD", r.Recovery!);                       // 指引含启动动作
+        Assert.Contains("Ctrl+N", r.Recovery!);                             // 指引含画布提示
+    }
+
     [Fact]
     public void Bad_Json_File_Treated_As_Orphan()
     {

@@ -74,13 +74,14 @@ public sealed class TargetResolver
         }
 
         if (candidates.Count == 0)
-            return new ResolveResult { Ok = false, Error = "TARGET_NOT_FOUND", Candidates = [] };
+            return new ResolveResult { Ok = false, Error = "TARGET_NOT_FOUND", Candidates = [], Recovery = ResolveResult.BuildRecovery("TARGET_NOT_FOUND", 0) };
         if (candidates.Count > 1)
             return new ResolveResult
             {
                 Ok = false,
                 Error = "AMBIGUOUS_TARGET",
                 Candidates = candidates,
+                Recovery = ResolveResult.BuildRecovery("AMBIGUOUS_TARGET", candidates.Count),
             };   // ⑨ 多匹配不猜
         return new ResolveResult { Ok = true, Match = candidates[0], Candidates = candidates };
     }
@@ -124,4 +125,13 @@ public sealed class ResolveResult
     public DiscoveryInfo? Match { get; init; }
     public string? Error { get; init; }               // TARGET_NOT_FOUND / AMBIGUOUS_TARGET
     public required List<DiscoveryInfo> Candidates { get; init; }
+    public string? Recovery { get; init; }            // ⑮ 错误即文档（16:45 自查补缺——错误自带指引）
+
+    /// <summary>⑮ Recovery 文案生成（按错误类型——AMBIGUOUS/NOT_FOUND 两种）</summary>
+    public static string BuildRecovery(string? error, int candidateCount) => error switch
+    {
+        "AMBIGUOUS_TARGET" => $"检测到 {candidateCount} 个运行中的 AutoCAD 实例——请指定目标: pid:<N>（候选 PID 见列表）或 year:<YYYY>；或关闭多余实例后重试",
+        "TARGET_NOT_FOUND" => "未发现运行中的 AutoCAD（含 cad-mcp 薄桥）——请启动 AutoCAD 2025 并确认 bundle 自动加载（命令行应无加载报错）；若无画布请 Ctrl+N 新建",
+        _ => "",
+    };
 }
