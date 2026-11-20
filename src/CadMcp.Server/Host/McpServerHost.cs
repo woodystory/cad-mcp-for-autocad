@@ -19,7 +19,7 @@ public static class McpServerHost
         var services = new ServiceCollection();
         services.AddSingleton(cfg);
         services.AddSingleton(ToolDirectory.Build());
-        services.AddLogging(l => l.SetMinimumLevel(Enum.Parse<LogLevel>(cfg.LogLevel)));
+        // 日志级别由 SDK 宿主配置接管（M2.2 接宿主时按 cfg.LogLevel 传入）
         return services;
     }
 
