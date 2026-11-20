@@ -24,17 +24,25 @@ public static class CadOps
         var x2 = GetDouble(p, "p2", "x");
         var y2 = GetDouble(p, "p2", "y");
 
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: 取文档");
         var doc = Application.DocumentManager.MdiActiveDocument
                   ?? throw new InvalidOperationException("无活动文档");
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: TopTransaction 检查");
         var db = doc.Database;
         var tr = db.TransactionManager.TopTransaction
                  ?? throw new InvalidOperationException("无活动事务——画线必须在事务内");
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: 构造 Line");
 
         var line = new Line(new Point3d(x1, y1, 0), new Point3d(x2, y2, 0));
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: BlockTable");
         var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: ModelSpace");
         var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: AppendEntity");
         var id = ms.AppendEntity(line);
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: AddNewlyCreatedDBObject");
         tr.AddNewlyCreatedDBObject(line, true);
+        CadMcp.Bridge.Transport.LoopLog.Write("CadOps: 完成");
 
         return new Dictionary<string, object>
         {

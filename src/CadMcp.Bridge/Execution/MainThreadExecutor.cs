@@ -98,9 +98,10 @@ public sealed class MainThreadExecutor
         Enqueue(() =>
         {
             try { LoopLog.Write("主线程执行开始"); result = work(); LoopLog.Write("主线程执行完成"); }
-            catch (Exception ex) { LoopLog.Write($"主线程执行异常: {ex.Message}"); error = ex; }
+            catch (Exception ex) { LoopLog.Write($"主线程执行异常: {ex}"); error = ex; }
             finally { done.Set(); }
         });
+        LoopLog.Write($"ExecuteOnMainThread: Wait 完成 error={(error is not null ? error.Message : "无")}");
         if (!done.Wait(timeoutMs))
         {
             LoopLog.Write($"ExecuteOnMainThread: 超时 {timeoutMs}ms——Idle 未消费队列");

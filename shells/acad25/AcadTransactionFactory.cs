@@ -11,9 +11,12 @@ public sealed class AcadTransactionFactory : ICadTransactionFactory
 
     public ICadTransaction Begin()
     {
+        CadMcp.Bridge.Transport.LoopLog.Write("事务 Begin: 取文档");
         var doc = Application.DocumentManager.MdiActiveDocument
                   ?? throw new InvalidOperationException("无活动文档");
+        CadMcp.Bridge.Transport.LoopLog.Write("事务 Begin: LockDocument");
         _docLock = doc.LockDocument();              // ⑮ LockDocument——写资格（SDP ⑮ 设计落地）
+        CadMcp.Bridge.Transport.LoopLog.Write("事务 Begin: StartTransaction");
         var tr = doc.Database.TransactionManager.StartTransaction();
         return new AcadTransaction(tr, _docLock, doc);
     }
@@ -36,7 +39,9 @@ public sealed class AcadTransaction : ICadTransaction
 
     public void Commit()
     {
+        CadMcp.Bridge.Transport.LoopLog.Write("事务 Commit 调用");
         _tr.Commit();
+        CadMcp.Bridge.Transport.LoopLog.Write("事务 Commit 完成");
         _doc.Editor.Command("_.UNDO", "_END");      // 与 MARK 配对——本事务内操作=独立 UNDO 组
     }
     public void Rollback() => _tr.Abort();         // UNDO 零痕迹 = Abort
