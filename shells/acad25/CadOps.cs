@@ -121,15 +121,22 @@ private static List<ObjectId> TraverseModelSpace(Transaction tr, Database db,
     return ids;
 }
 
-private static Dictionary<string, object> EntitySummary(Transaction tr, Entity ent) => new()
+private static Dictionary<string, object> EntitySummary(Transaction tr, Entity ent)
 {
-    ["handle"] = ent.Handle.ToString(),
-    ["type"] = ent.GetType().Name,
-    ["layer"] = ent.Layer,
-    ["space"] = ent.OwnerId.IsNull ? "?" : (tr.GetObject(ent.OwnerId, OpenMode.ForRead) is BlockTableRecord b ? (b.Name == "*Model_Space" ? "model" : b.Name) : "?"),
-    ["bounds_min"] = ent.GeometricExtents == null ? null : new Dictionary<string, object> { ["x"] = ent.GeometricExtents.MinPoint.X, ["y"] = ent.GeometricExtents.MinPoint.Y },
-    ["bounds_max"] = ent.GeometricExtents == null ? null : new Dictionary<string, object> { ["x"] = ent.GeometricExtents.MaxPoint.X, ["y"] = ent.GeometricExtents.MaxPoint.Y },
-};
+    // U1 修正（23:41）：GeometricExtents getter 抛 eInvalidExtents（非 null）——try 包裹
+    (double, double)? min = null, max = null;
+    try { min = (ent.GeometricExtents.MinPoint.X, ent.GeometricExtents.MinPoint.Y); max = (ent.GeometricExtents.MaxPoint.X, ent.GeometricExtents.MaxPoint.Y); }
+    catch { /* 无边界实体——bounds 置 null */ }
+    return new Dictionary<string, object>
+    {
+        ["handle"] = ent.Handle.ToString(),
+        ["type"] = ent.GetType().Name,
+        ["layer"] = ent.Layer,
+        ["space"] = ent.OwnerId.IsNull ? "?" : (tr.GetObject(ent.OwnerId, OpenMode.ForRead) is BlockTableRecord b ? (b.Name == "*Model_Space" ? "model" : b.Name) : "?"),
+        ["bounds_min"] = min is null ? null : new Dictionary<string, object> { ["x"] = min.Value.Item1, ["y"] = min.Value.Item2 },
+        ["bounds_max"] = max is null ? null : new Dictionary<string, object> { ["x"] = max.Value.Item1, ["y"] = max.Value.Item2 },
+    };
+}
 
 // ==================== D2 元数据族 ====================
 
@@ -256,6 +263,19 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
         var summary = EntitySummary(tr, ent);
         summary["text"] = ent is DBText dt ? dt.TextString : ent is MText mt ? mt.Contents : null;
+        // U1 追加（23:50）：块引用读全部 AttributeReference（用户要看属性全量）
+        if (ent is BlockReference br)
+        {
+            var attrs = new Dictionary<string, object>();
+            var attrCol = br.AttributeCollection;
+            if (attrCol is not null)
+                foreach (ObjectId aid in attrCol)
+                    if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference at)
+                        attrs[at.Tag] = at.TextString ?? "";
+            summary["block_name"] = (tr.GetObject(((BlockReference)ent).BlockTableRecord, OpenMode.ForRead) as BlockTableRecord)?.Name ?? "";
+            summary["attributes"] = attrs;
+            summary["position"] = new Dictionary<string, object> { ["x"] = br.Position.X, ["y"] = br.Position.Y };
+        }
         return summary;
     }
 
