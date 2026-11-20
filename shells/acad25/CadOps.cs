@@ -391,17 +391,29 @@ private static object ListTextStyles(Dictionary<string, object> p)
             var blockName = btr.Name;
             if (blockName.StartsWith("*")) continue;   // 匿名块跳过
             // 设备块判定：块名含设备语义关键词（电气图典型——M2.4 真机实测后按图调整）
-            var hasAttrs = br.AttributeCollection is not null && br.AttributeCollection.Count > 0;
-            var isDevice = new[] { "设备", "灯", "插座", "箱", "泵", "开关", "探头", "模块", "报警", "烟感", "温感", "消火栓", "喷淋", "应急", "指示", "喇叭", "广播", "电话", "配电", "端子", "light", "socket", "box", "pump", "switch", "detector", "alarm" }
-                .Any(k => blockName.Contains(k, StringComparison.OrdinalIgnoreCase))
-                || hasAttrs;   // 带属性的块也视为候选设备（电气图设备块几乎都带属性标签）
+                        var hasAttrs = false;
+            var attrCol2 = br.AttributeCollection;
+            if (attrCol2 is not null)
+                foreach (ObjectId aid in attrCol2)
+                    if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference) { hasAttrs = true; break; }
+            // 设备块判定 v2（u1-test 实证修正）：天正电气导出图的特征=设备块被匿名化为 $Equip$/$TelecSys$ 前缀
+            var isDevice = blockName.StartsWith("$Equip$", StringComparison.OrdinalIgnoreCase)
+                || blockName.StartsWith("$TelecSys$", StringComparison.OrdinalIgnoreCase)
+                || new[] { "设备", "灯", "插座", "箱", "泵", "开关", "探头", "模块", "报警", "烟感", "温感", "消火栓", "喷淋", "应急", "指示", "喇叭", "广播", "电话", "配电", "端子", "light", "socket", "box", "pump", "switch", "detector", "alarm" }
+                    .Any(k => blockName.Contains(k, StringComparison.OrdinalIgnoreCase));
+            // 图框/会签/标题类显式排除（带属性但非设备）
+            if (new[] { "图幅", "图框", "会签", "标题", "建、结、水" }.Any(k => blockName.Contains(k)))
+                isDevice = false;
             if (!isDevice) continue;
             var attrs = new Dictionary<string, object>();
-            var attrCollection = br.AttributeCollection;   // .NET 扩展属性（Autodesk.AutoCAD.DatabaseServices）
+            var attrCollection = br.AttributeCollection;   // .NET 扩展属性——元素是 ObjectId（需 tr.GetObject 转换）
             if (attrCollection is not null)
             {
-                foreach (AttributeReference attr in attrCollection)
-                    attrs[attr.Tag] = attr.TextString ?? "";
+                foreach (ObjectId attrId in attrCollection)
+                {
+                    if (tr.GetObject(attrId, OpenMode.ForRead) is AttributeReference attr)
+                        attrs[attr.Tag] = attr.TextString ?? "";
+                }
             }
             devices.Add(new Dictionary<string, object>
             {
