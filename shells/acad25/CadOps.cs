@@ -326,9 +326,15 @@ private static object ListTextStyles(Dictionary<string, object> p)
         }
 
         if (unhighlight)
-            ed.SetImpliedSelection(Array.Empty<ObjectId>());   // 清空预选（取消所有选中）
+        {
+            ed.SetImpliedSelection(Array.Empty<ObjectId>());   // 清空预选
+            ed.SelectImplied();                                 // 激活（夹点刷新）
+        }
         else
-            ed.SetImpliedSelection(ids.ToArray());             // 设置预选（夹点+蓝点——等同手点）
+        {
+            ed.SetImpliedSelection(ids.ToArray());             // 设置预选
+            ed.SelectImplied();                                 // 激活——夹点（蓝点）出现的关键
+        }
 
         return new Dictionary<string, object>
         {
@@ -413,12 +419,13 @@ private static object ListTextStyles(Dictionary<string, object> p)
                     if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference) { hasAttrs = true; break; }
             // 设备块判定 v2（u1-test 实证修正）：天正电气导出图的特征=设备块被匿名化为 $Equip$/$TelecSys$ 前缀
             var isDevice = blockName.StartsWith("$Equip$", StringComparison.OrdinalIgnoreCase)
-                || blockName.StartsWith("$TelecSys$", StringComparison.OrdinalIgnoreCase)
                 || new[] { "设备", "灯", "插座", "箱", "泵", "开关", "探头", "模块", "报警", "烟感", "温感", "消火栓", "喷淋", "应急", "指示", "喇叭", "广播", "电话", "配电", "端子", "light", "socket", "box", "pump", "switch", "detector", "alarm" }
                     .Any(k => blockName.Contains(k, StringComparison.OrdinalIgnoreCase));
             // 图框/会签/标题类显式排除（带属性但非设备）
             if (new[] { "图幅", "图框", "会签", "标题", "建、结、水" }.Any(k => blockName.Contains(k)))
                 isDevice = false;
+            if (blockName.StartsWith("$TelecSys$", StringComparison.OrdinalIgnoreCase))
+                isDevice = false;   // U1 人工判定（22:33）：$TelecSys$ 系全部非设备（v3）
             if (!isDevice) continue;
             var attrs = new Dictionary<string, object>();
             var attrCollection = br.AttributeCollection;   // .NET 扩展属性——元素是 ObjectId（需 tr.GetObject 转换）
