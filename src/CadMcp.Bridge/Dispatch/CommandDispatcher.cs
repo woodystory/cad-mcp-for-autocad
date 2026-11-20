@@ -91,11 +91,18 @@ public sealed class CommandDispatcher
         catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd) && req.Cmd.StartsWith("create"))
         {
             // M1.7 骨架期直通：create 族真画线——经主线程执行（acdbmgd 主线程铁律：Idle 队列 Enqueue→Wait）
-            var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>
-                _ctx.Invoker.Invoke<object>(
-                    tx => _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()),
-                    _ctx.TxFactory));
-            resp = new McpResponse { Id = req.Id, Ok = true, Result = result is Dictionary<string, object> d ? d : new Dictionary<string, object> { ["raw"] = result } };
+            try
+            {
+                var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>
+                    _ctx.Invoker.Invoke<object>(
+                        tx => _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()),
+                        _ctx.TxFactory));
+                resp = new McpResponse { Id = req.Id, Ok = true, Result = result is Dictionary<string, object> d ? d : new Dictionary<string, object> { ["raw"] = result } };
+            }
+            catch (Exception ex)   // 业务异常（含事务内失败——D-3 Rollback 后 rethrow）→ 错误帧回执（不断连接）
+            {
+                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_ERROR", Message = ex.Message, Recovery = "检查参数后重试；文档状态已回滚（UNDO 零痕迹）" } };
+            }
         }
         catch (NotImplementedException ex)
         {
