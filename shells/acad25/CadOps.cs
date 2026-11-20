@@ -30,6 +30,7 @@ public static class CadOps
         var tr = db.TransactionManager.TopTransaction
                  ?? throw new InvalidOperationException("无活动事务——画线必须在事务内");
 
+        doc.Editor.Command("_.UNDO", "_MARK");      // M1.7-C5：UNDO MARK（文档上下文内·连续事务不合并）——v1.0 实测：Idle 触发的 Editor.Command 需在主线程有效上下文
         var line = new Line(new Point3d(x1, y1, 0), new Point3d(x2, y2, 0));
         var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
         var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);

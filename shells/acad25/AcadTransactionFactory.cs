@@ -15,7 +15,7 @@ public sealed class AcadTransactionFactory : ICadTransactionFactory
                   ?? throw new InvalidOperationException("无活动文档");
         _docLock = doc.LockDocument();              // ⑮ LockDocument——写资格（SDP ⑮ 设计落地）
         var tr = doc.Database.TransactionManager.StartTransaction();
-        return new AcadTransaction(tr, _docLock);
+        return new AcadTransaction(tr, _docLock, doc);
     }
 }
 
@@ -24,15 +24,21 @@ public sealed class AcadTransaction : ICadTransaction
 {
     private readonly Autodesk.AutoCAD.DatabaseServices.Transaction _tr;
     private readonly Autodesk.AutoCAD.ApplicationServices.DocumentLock? _docLock;
-    public AcadTransaction(Autodesk.AutoCAD.DatabaseServices.Transaction tr, Autodesk.AutoCAD.ApplicationServices.DocumentLock? docLock = null)
+    private readonly Autodesk.AutoCAD.ApplicationServices.Document _doc;
+    public AcadTransaction(Autodesk.AutoCAD.DatabaseServices.Transaction tr, Autodesk.AutoCAD.ApplicationServices.DocumentLock? docLock = null, Autodesk.AutoCAD.ApplicationServices.Document? doc = null)
     {
         _tr = tr;
         _docLock = docLock;
+        _doc = doc!;
     }
 
     public T Run<T>(Func<T> work) => work();      // work 闭包内直接用 Application.DocumentManager...（事务已 Start）
 
-    public void Commit() => _tr.Commit();
+    public void Commit()
+    {
+        _tr.Commit();
+        _doc.Editor.Command("_.UNDO", "_END");      // 与 MARK 配对——本事务内操作=独立 UNDO 组
+    }
     public void Rollback() => _tr.Abort();         // UNDO 零痕迹 = Abort
     public void Dispose()
     {
