@@ -309,17 +309,32 @@ private static object ListTextStyles(Dictionary<string, object> p)
 
     private static object HighlightEntities(Dictionary<string, object> p)
     {
+        // U1 用户反馈修正（22:33）：Highlight/Unhighlight=显示级临时加亮（无夹点+事务边界行为不稳）
+        // 用户要的"蓝点夹点选中"=预选集（Implied Selection）——Editor.SetImpliedSelection（AutoCAD 管理状态）
         var doc = Application.DocumentManager.MdiActiveDocument!;
+        var ed = doc.Editor;
+        var unhighlight = p.TryGetValue("unhighlight", out var uh) && ((System.Text.Json.JsonElement)uh).GetBoolean();
+        var handles = ((System.Text.Json.JsonElement)p["handles"]).EnumerateArray().Select(h => h.GetString()!).ToList();
         var db = doc.Database;
         var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
-        var handles = ((System.Text.Json.JsonElement)p["handles"]).EnumerateArray().Select(h => h.GetString()!).ToList();
-        var n = 0;
+
+        var ids = new List<ObjectId>();
         foreach (var h in handles)
         {
             var ent = FindByHandle(tr, db, h) ?? throw new InvalidOperationException($"句柄 {h} 未找到");
-            ent.Highlight(); n++;
+            ids.Add(ent.ObjectId);
         }
-        return new Dictionary<string, object> { ["highlighted"] = n };
+
+        if (unhighlight)
+            ed.SetImpliedSelection(Array.Empty<ObjectId>());   // 清空预选（取消所有选中）
+        else
+            ed.SetImpliedSelection(ids.ToArray());             // 设置预选（夹点+蓝点——等同手点）
+
+        return new Dictionary<string, object>
+        {
+            ["selected"] = unhighlight ? 0 : ids.Count,
+            ["mode"] = unhighlight ? "unselect" : "select",
+        };
     }
 
     /// <summary>收敛自查修 C：空图防线——Extmin/Extmax 极端值检测（|值|>1e12 视为空图/未初始化）</summary>
