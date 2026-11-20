@@ -43,6 +43,12 @@ public static class CadOps
         CadMcp.Bridge.Transport.LoopLog.Write("CadOps: AddNewlyCreatedDBObject");
         tr.AddNewlyCreatedDBObject(line, true);
         CadMcp.Bridge.Transport.LoopLog.Write("CadOps: 完成");
+        // D-3 实测注入点：force_fail=true → 事务内异常 → 触发 Rollback（验证 UNDO 零痕迹）
+        if (p.TryGetValue("force_fail", out var ff) && ((System.Text.Json.JsonElement)ff).GetBoolean())
+        {
+            CadMcp.Bridge.Transport.LoopLog.Write("CadOps: force_fail 触发——事务内抛异常");
+            throw new InvalidOperationException("D-3 测试注入：事务内失败");
+        }
 
         return new Dictionary<string, object>
         {

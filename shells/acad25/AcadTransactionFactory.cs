@@ -42,7 +42,6 @@ public sealed class AcadTransaction : ICadTransaction
         CadMcp.Bridge.Transport.LoopLog.Write("事务 Commit 调用");
         _tr.Commit();
         CadMcp.Bridge.Transport.LoopLog.Write("事务 Commit 完成");
-        _doc.Editor.Command("_.UNDO", "_END");      // 与 MARK 配对——本事务内操作=独立 UNDO 组
     }
     public void Rollback() => _tr.Abort();         // UNDO 零痕迹 = Abort
     public void Dispose()
