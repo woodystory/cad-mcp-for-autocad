@@ -20,6 +20,10 @@ public static class FailureMatrix
         ["TARGET_NOT_FOUND"] = "无运行实例——启动 AutoCAD 2025 并确认薄桥加载",
         ["SERVER_BUSY"] = "8 并发已满——稍后重试安全（无排队无抢占，第 9 并发即时拒）",
         ["EXECUTION_ERROR"] = "执行失败——文档状态已回滚（UNDO 零痕迹），检查参数后重试",
+        ["POLICY_READONLY"] = "只读模式拒绝写命令——C 用例期正常行为；需要写请切换配置（readonly=false）或用只读替代",
+        ["POLICY_LISP_DENIED"] = "run_lisp 被安全策略硬拒——不重试（安全红线，任何参数组合都拒）",
+        ["POLICY_SENDCODE_DISABLED"] = "send_code v1.0 恒关——不重试，用结构化工具（create_* 等）替代",
+        ["unauthorized"] = "鉴权 token 不符——检查配置（token 非猜测值，重试无意义）",
     };
 
     /// <summary>⑲ 全链：错误码 → 恢复文案（未知错误码回退通用文案）</summary>
