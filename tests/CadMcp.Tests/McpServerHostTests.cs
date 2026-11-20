@@ -1,5 +1,6 @@
 using CadMcp.Server.Config;
 using CadMcp.Server.Host;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace CadMcp.Tests;
@@ -46,6 +47,7 @@ public class McpServerHostTests
     public void BuildServices_Registers_Config_And_Tools()
     {
         var services = McpServerHost.BuildServices(new DwgMcpConfig());
-        Assert.NotNull(services.BuildServiceProvider().GetService<DwgMcpConfig>());
+        // DI 注册存在性：ServiceDescriptor 检查（测试工程不引 DI 包——不 BuildServiceProvider）
+        Assert.Contains(services, d => d.ServiceType == typeof(CadMcp.Server.Config.DwgMcpConfig));
     }
 }

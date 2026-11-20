@@ -1,5 +1,6 @@
 using CadMcp.Server.Config;
 using CadMcp.Server.Orchestration;
+using CadMcp.Shared.Envelope;
 using CadMcp.Shared.Errors;
 using Xunit;
 
