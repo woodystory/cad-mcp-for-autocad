@@ -32,6 +32,14 @@ public static class McpServerHost
             ["readonly"] = cfg.ReadOnlyPolicy,
         };
 
+    /// <summary>M2.4-E2 — SDK Run（stdio 最小接线——#1 遗漏清偿）：宿主拉起入口</summary>
+    public static async Task RunStdioAsync(DwgMcpConfig cfg)
+    {
+        var services = BuildServices(cfg);
+        services.AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly();
+        await services.BuildServiceProvider().GetRequiredService<ModelContextProtocol.Server.McpServer>().RunAsync();
+    }
+
     /// <summary>传输选择（V1 ping 断言用——真实 Run 在 M2.2 接宿主后启用）</summary>
     public static string SelectTransport(DwgMcpConfig cfg)
         => cfg.Transport switch
