@@ -14,19 +14,35 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
     private readonly string _pipeName;
     private readonly string _token;                        // 收敛批项 2：token 来源=发现文件（非硬编码）
 
-    public PluginClient(string pipeName, string token)
+    public PluginClient(string pipeName, string token, LoggedCall.TargetBindingOwner? owner = null)
     {
         _pipeName = pipeName;
         _token = token;
+        Owner = owner;
     }
 
+    /// <summary>D4 联调：target 注入源（pid/document_id——薄桥锁内复验消费）</summary>
+    public LoggedCall.TargetBindingOwner? Owner { get; set; }
+
     /// <summary>收敛批项 2：从 Resolver 匹配结果建 Client（pipeName+token 均来自发现文件）</summary>
-    public static PluginClient FromDiscovery(DiscoveryInfo match)
-        => new(match.Endpoint, match.Token);
+    public static PluginClient FromDiscovery(DiscoveryInfo match, LoggedCall.TargetBindingOwner? owner = null)
+        => new(match.Endpoint, match.Token, owner);
 
     /// <summary>⑯ 短连接派单（ISendBoundAsync 真实现——M2.1 替身退役）</summary>
     public object? Send(string bridgeCommand, Dictionary<string, object> payload)
     {
+        // target 注入（D4 联调发现：薄桥九步锁内复验要求顶层 target——防写错图机制）
+        Dictionary<string, object>? targetField = null;
+        if (Owner is not null)
+        {
+            targetField = new Dictionary<string, object>
+            {
+                ["protocol"] = 1,
+                ["pid"] = int.Parse(Owner.Pid!),
+                ["process_start_utc"] = DateTime.UtcNow.ToString("o"),
+                ["document_id"] = Owner.DocumentId!,
+            };
+        }
         // ⑱ 并发闸：满即拒（第 9 个不排队——即时 SERVER_BUSY）
         if (_gate.CurrentCount == 0)
             throw new InvalidOperationException("SERVER_BUSY: 8 并发已满——稍后重试安全（无排队无抢占）");
@@ -56,6 +72,7 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
                 cmd = bridgeCommand,
                 auth_token = _token,                             // 收敛批项 2：来自发现文件
                 @params = payload,
+                target = targetField,                            // 顶层 target（薄桥 Revalidate/锁内复验消费）
             });
             framing.WriteLine(pipe, frame);
             var resp = framing.ReadLine(pipe);

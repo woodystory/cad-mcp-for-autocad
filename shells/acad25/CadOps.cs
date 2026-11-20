@@ -14,7 +14,22 @@ public static class CadOps
         {
             "create_line" => CreateLine(p),
             "health" => HealthRead(p),
-            _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M2.3/M3.1）"),
+            "get_doc_info" => GetDocInfo(p),
+            "list_layers" => ListLayers(p),
+            "list_blocks" => ListBlocks(p),
+            "list_layouts" => ListLayouts(p),
+            "list_text_styles" => ListTextStyles(p),
+            // D3/D4/D5 组逐批补
+            "query_entities" => QueryEntities(p),
+            "get_entity" => GetEntity(p),
+            "read_xdata" => ReadXData(p),
+            "read_xrecord" => ReadXRecord(p),
+            "search_text" => SearchText(p),
+            "highlight_entities" => HighlightEntities(p),
+            "zoom_extents" => ZoomExtents(),
+            "zoom_window" => ZoomWindow(p),
+            "zoom_to_entity" => ZoomToEntity(p),
+            _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M3.1）"),
         };
     }
 
@@ -85,4 +100,268 @@ public static class CadOps
             return Convert.ToDouble(inner2);
         throw new ArgumentException($"参数 {outer}.{inner} 类型异常");
     }
+
+// ==================== M2.3 CadQueryService 核心（事务内遍历+四维过滤+limit 钳制） ====================
+
+private static List<ObjectId> TraverseModelSpace(Transaction tr, Database db,
+    string? layerFilter, string? typeFilter, string? spaceFilter, int limit)
+{
+    var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+    var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+    var ids = new List<ObjectId>();
+    foreach (ObjectId id in ms)
+    {
+        if (ids.Count >= limit) break;                        // limit 钳制（爆预算防护）
+        var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+        if (layerFilter is not null && !ent.Layer.Equals(layerFilter, StringComparison.OrdinalIgnoreCase)) continue;
+        if (typeFilter is not null && !ent.GetType().Name.Equals(typeFilter, StringComparison.OrdinalIgnoreCase)) continue;
+        ids.Add(id);
+    }
+    return ids;
+}
+
+private static Dictionary<string, object> EntitySummary(Transaction tr, Entity ent) => new()
+{
+    ["handle"] = ent.Handle.ToString(),
+    ["type"] = ent.GetType().Name,
+    ["layer"] = ent.Layer,
+    ["space"] = ent.OwnerId.IsNull ? "?" : (tr.GetObject(ent.OwnerId, OpenMode.ForRead) is BlockTableRecord b ? (b.Name == "*Model_Space" ? "model" : b.Name) : "?"),
+    ["bounds_min"] = ent.GeometricExtents == null ? null : new Dictionary<string, object> { ["x"] = ent.GeometricExtents.MinPoint.X, ["y"] = ent.GeometricExtents.MinPoint.Y },
+    ["bounds_max"] = ent.GeometricExtents == null ? null : new Dictionary<string, object> { ["x"] = ent.GeometricExtents.MaxPoint.X, ["y"] = ent.GeometricExtents.MaxPoint.Y },
+};
+
+// ==================== D2 元数据族 ====================
+
+private static object GetDocInfo(Dictionary<string, object> p)
+{
+    var doc = Application.DocumentManager.MdiActiveDocument;
+    var db = doc!.Database;
+    return new Dictionary<string, object>
+    {
+        ["name"] = doc.Name,
+        ["path"] = "(见 name)",
+        ["acad_version"] = "acad25",
+        ["extmin"] = new Dictionary<string, object> { ["x"] = db.Extmin.X, ["y"] = db.Extmin.Y },
+        ["extmax"] = new Dictionary<string, object> { ["x"] = db.Extmax.X, ["y"] = db.Extmax.Y },
+    };
+}
+
+private static object ListLayers(Dictionary<string, object> p)
+{
+    var doc = Application.DocumentManager.MdiActiveDocument!;
+    var db = doc.Database;
+    var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+    var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+    var layers = new List<Dictionary<string, object>>();
+    foreach (ObjectId id in lt)
+    {
+        var ltr = (LayerTableRecord)tr.GetObject(id, OpenMode.ForRead);
+        layers.Add(new Dictionary<string, object>
+        {
+            ["name"] = ltr.Name,
+            ["is_frozen"] = ltr.IsFrozen,
+            ["color"] = ltr.Color.ColorIndex.ToString(),
+        });
+    }
+    return new Dictionary<string, object> { ["layers"] = layers, ["count"] = layers.Count };
+}
+
+private static object ListBlocks(Dictionary<string, object> p)
+{
+    var doc = Application.DocumentManager.MdiActiveDocument!;
+    var db = doc.Database;
+    var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+    var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+    var blocks = new List<string>();
+    foreach (ObjectId id in bt)
+    {
+        var btr = (BlockTableRecord)tr.GetObject(id, OpenMode.ForRead);
+        if (!btr.Name.StartsWith("*")) blocks.Add(btr.Name);   // 匿名块过滤
+    }
+    return new Dictionary<string, object> { ["blocks"] = blocks, ["count"] = blocks.Count };
+}
+
+private static object ListLayouts(Dictionary<string, object> p)
+{
+    var doc = Application.DocumentManager.MdiActiveDocument!;
+    var db = doc.Database;
+    var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+    var dict = (DBDictionary)tr.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
+    var layouts = new List<string>();
+    foreach (DBDictionaryEntry e in dict) layouts.Add(e.Key);
+    return new Dictionary<string, object> { ["layouts"] = layouts, ["count"] = layouts.Count };
+}
+
+private static object ListTextStyles(Dictionary<string, object> p)
+{
+    var doc = Application.DocumentManager.MdiActiveDocument!;
+    var db = doc.Database;
+    var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+    var tt = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
+    var styles = new List<string>();
+    foreach (ObjectId id in tt) styles.Add(((TextStyleTableRecord)tr.GetObject(id, OpenMode.ForRead)).Name);
+    return new Dictionary<string, object> { ["text_styles"] = styles, ["count"] = styles.Count };
+}
+
+
+    /// <summary>Handle→Entity 遍历匹配（稳定——避开版本差异 API）</summary>
+    private static Entity? FindByHandle(Transaction tr, Database db, string handle)
+    {
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        foreach (ObjectId btrId in bt)
+        {
+            var btr = (BlockTableRecord)tr.GetObject(btrId, OpenMode.ForRead);
+            if (!btr.IsLayout) continue;
+            foreach (ObjectId id in btr)
+            {
+                var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                if (ent.Handle.ToString().Equals(handle, StringComparison.OrdinalIgnoreCase)) return ent;
+            }
+        }
+        return null;
+    }
+
+    // ==================== D3 实体族 ====================
+
+    private static object QueryEntities(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var layer = p.TryGetValue("layer", out var l) ? ((System.Text.Json.JsonElement)l).GetString() : null;
+        var type = p.TryGetValue("type", out var t) ? ((System.Text.Json.JsonElement)t).GetString() : null;
+        var limit = p.TryGetValue("limit", out var lim) ? ((System.Text.Json.JsonElement)lim).GetInt32() : 50;
+        if (limit > 500) limit = 500;                                    // ⑰ 钳制上限
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+        var items = new List<Dictionary<string, object>>();
+        foreach (ObjectId id in ms)
+        {
+            if (items.Count >= limit) break;
+            var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+            if (layer is not null && !ent.Layer.Equals(layer, StringComparison.OrdinalIgnoreCase)) continue;
+            if (type is not null && !ent.GetType().Name.Equals(type, StringComparison.OrdinalIgnoreCase)) continue;
+            items.Add(EntitySummary(tr, ent));
+        }
+        return new Dictionary<string, object> { ["entities"] = items, ["count"] = items.Count, ["limit"] = limit };
+    }
+
+    private static object GetEntity(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        var summary = EntitySummary(tr, ent);
+        summary["text"] = ent is DBText dt ? dt.TextString : ent is MText mt ? mt.Contents : null;
+        return summary;
+    }
+
+    // ==================== D4 扩展族 ====================
+
+    private static object ReadXData(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        var result = new Dictionary<string, object>();
+        foreach (TypedValue tv in ent.GetXDataForApplication("*")?.AsArray() ?? Array.Empty<TypedValue>())
+            result[tv.TypeCode.ToString()] = tv.Value?.ToString() ?? "";
+        return new Dictionary<string, object> { ["xdata"] = result };
+    }
+
+    private static object ReadXRecord(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var name = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;   // schema：read_xrecord 必填 handle（NOD 字典名）
+        var dict = (DBDictionary)tr.GetObject(db.NamedObjectsDictionaryId, OpenMode.ForRead);
+        if (!dict.Contains(name)) return new Dictionary<string, object> { ["found"] = false };
+        var xr = (Xrecord)tr.GetObject(dict.GetAt(name), OpenMode.ForRead);
+        return new Dictionary<string, object> { ["found"] = true, ["values"] = xr.Data.AsArray().Select(x => x.Value?.ToString() ?? "").ToList() };
+    }
+
+    private static object SearchText(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var q = ((System.Text.Json.JsonElement)p["text"]).GetString()!;   // schema：search_text 必填 text
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+        var hits = new List<Dictionary<string, object>>();
+        foreach (ObjectId id in ms)
+        {
+            var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+            string? text = ent switch { DBText dt => dt.TextString, MText mt => mt.Contents, _ => null };
+            if (text is not null && text.Contains(q, StringComparison.OrdinalIgnoreCase))
+                hits.Add(new Dictionary<string, object> { ["handle"] = ent.Handle.ToString(), ["text"] = text });
+        }
+        return new Dictionary<string, object> { ["hits"] = hits, ["count"] = hits.Count };
+    }
+
+    // ==================== D5 视图族 ====================
+
+    private static object HighlightEntities(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handles = ((System.Text.Json.JsonElement)p["handles"]).EnumerateArray().Select(h => h.GetString()!).ToList();
+        var n = 0;
+        foreach (var h in handles)
+        {
+            var ent = FindByHandle(tr, db, h) ?? throw new InvalidOperationException($"句柄 {h} 未找到");
+            ent.Highlight(); n++;
+        }
+        return new Dictionary<string, object> { ["highlighted"] = n };
+    }
+
+    private static object ZoomExtents()
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        using var view = (ViewTableRecord)doc.Editor.GetCurrentView().Clone();
+        view.CenterPoint = new Point2d((db.Extmin.X + db.Extmax.X) / 2, (db.Extmin.Y + db.Extmax.Y) / 2);
+        var w = Math.Max(db.Extmax.X - db.Extmin.X, 1.0);
+        var hgt = Math.Max(db.Extmax.Y - db.Extmin.Y, 1.0);
+        view.Width = w * 1.1; view.Height = hgt * 1.1;
+        doc.Editor.SetCurrentView(view);
+        return new Dictionary<string, object> { ["zoomed"] = "extents" };
+    }
+
+    private static object ZoomWindow(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var x1 = GetDouble(p, "p1", "x"); var y1 = GetDouble(p, "p1", "y");
+        var x2 = GetDouble(p, "p2", "x"); var y2 = GetDouble(p, "p2", "y");
+        using var view = (ViewTableRecord)doc.Editor.GetCurrentView().Clone();
+        view.CenterPoint = new Point2d((x1 + x2) / 2, (y1 + y2) / 2);
+        view.Width = Math.Max(Math.Abs(x2 - x1), 1.0) * 1.1;
+        view.Height = Math.Max(Math.Abs(y2 - y1), 1.0) * 1.1;
+        doc.Editor.SetCurrentView(view);
+        return new Dictionary<string, object> { ["zoomed"] = "window" };
+    }
+
+    private static object ZoomToEntity(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        var ext = ent.GeometricExtents;
+        using var view = (ViewTableRecord)doc.Editor.GetCurrentView().Clone();
+        view.CenterPoint = new Point2d((ext.MinPoint.X + ext.MaxPoint.X) / 2, (ext.MinPoint.Y + ext.MaxPoint.Y) / 2);
+        view.Width = Math.Max(ext.MaxPoint.X - ext.MinPoint.X, 1.0) * 1.2;
+        view.Height = Math.Max(ext.MaxPoint.Y - ext.MinPoint.Y, 1.0) * 1.2;
+        doc.Editor.SetCurrentView(view);
+        return new Dictionary<string, object> { ["zoomed"] = "entity", ["handle"] = handle };
+    }
+
 }

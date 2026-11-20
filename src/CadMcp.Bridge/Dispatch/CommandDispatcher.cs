@@ -88,7 +88,10 @@ public sealed class CommandDispatcher
         {
             resp = handler.Execute(req);
         }
-        catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd) && (req.Cmd.StartsWith("create") || req.Cmd == "health"))
+        catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd) && (req.Cmd.StartsWith("create") || req.Cmd == "health"
+        || req.Cmd.StartsWith("list_") || req.Cmd.StartsWith("read_") || req.Cmd.StartsWith("zoom_")
+        || req.Cmd == "get_doc_info" || req.Cmd == "query_entities" || req.Cmd == "get_entity"
+        || req.Cmd == "search_text" || req.Cmd == "highlight_entities"))
         {
             // M1.7 骨架期直通：create 族真画线——经主线程执行（acdbmgd 主线程铁律：Idle 队列 Enqueue→Wait）
             try
