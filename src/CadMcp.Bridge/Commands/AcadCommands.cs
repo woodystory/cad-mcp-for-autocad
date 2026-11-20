@@ -10,11 +10,11 @@ public interface IAcadCommand
 }
 
 
-/// <summary>SDP 方法表 #1 — health（C 族）</summary>
+/// <summary>SDP 方法表 #1 — health（C 族）：真值读取走壳 CadOps（CAD API 在壳层）——直通分支分发</summary>
 public sealed class HealthCommand : IAcadCommand
 {
     public string Name => "health";
-    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M2.3 — SDP §7.1.3⑱⑳");
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("health — 直通分支分发（CadOps.HealthRead）");
 }
 
 /// <summary>SDP 方法表 #2 — get_doc_info（C 族）</summary>

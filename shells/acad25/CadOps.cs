@@ -13,7 +13,21 @@ public static class CadOps
         return cmd switch
         {
             "create_line" => CreateLine(p),
+            "health" => HealthRead(p),
             _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M2.3/M3.1）"),
+        };
+    }
+
+    /// <summary>收敛批项 1 — health 真值读取（身份戳+pid+图指纹——⑭对账真值源）</summary>
+    private static object HealthRead(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument;
+        return new Dictionary<string, object>
+        {
+            ["ok"] = true,
+            ["pid"] = Environment.ProcessId,
+            ["document_id"] = doc?.Name ?? "(无活动文档)",
+            ["acad_version"] = "acad25",
         };
     }
 
