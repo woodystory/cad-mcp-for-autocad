@@ -130,6 +130,16 @@ public sealed class CommandDispatcher
                       || req.Cmd == "insert_block" || req.Cmd == "set_entity_visibility" || req.Cmd == "resume_batch";
         if (isWrite && req.Target is null)
             return false;
+        // 第 1 轮 A3 修复：写命令 target.pid 活性校验（PID 不存在=TARGET_LOST——防幽灵 PID 写入）
+        if (isWrite && req.Target is not null)
+        {
+            try
+            {
+                var p = System.Diagnostics.Process.GetProcessById(req.Target.Pid);
+                if (p.HasExited) return false;
+            }
+            catch (ArgumentException) { return false; }   // PID 不存在
+        }
         return true;
     }
 

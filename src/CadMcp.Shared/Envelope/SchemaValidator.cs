@@ -25,11 +25,14 @@ public static class SchemaValidator
     public static ValidationError Validate(Dictionary<string, object>? payload, ParamSchema schema)
     {
         var reasons = new List<string>();
-        if (schema.Required.Count == 0) return new ValidationError { Reasons = reasons };
 
         if (payload is null || payload.Count == 0)
         {
-            reasons.Add("params 缺失");
+            if (schema.Required.Count > 0)
+            {
+                reasons.Add("params 缺失");
+                return new ValidationError { Reasons = reasons };
+            }
             return new ValidationError { Reasons = reasons };
         }
 
