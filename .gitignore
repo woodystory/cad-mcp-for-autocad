@@ -17,3 +17,5 @@ TestResults/
 *.trx
 tests/fixtures/*.dwl2
 tests/fixtures/*.lock
+tests/*.json
+tests/*.txt
