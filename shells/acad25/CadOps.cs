@@ -29,6 +29,7 @@ public static class CadOps
             "zoom_extents" => ZoomExtents(),
             "zoom_window" => ZoomWindow(p),
             "zoom_to_entity" => ZoomToEntity(p),
+            "extract_device_list" => ExtractDeviceList(p),
             _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M3.1）"),
         };
     }
@@ -369,6 +370,48 @@ private static object ListTextStyles(Dictionary<string, object> p)
         view.Height = Math.Max(ext.MaxPoint.Y - ext.MinPoint.Y, 1.0) * 1.2;
         doc.Editor.SetCurrentView(view);
         return new Dictionary<string, object> { ["zoomed"] = "entity", ["handle"] = handle };
+    }
+
+
+
+    /// <summary>E0 — extract_device_list（A1 主场景·方法表 #12）：块引用遍历+设备块判定+属性提取</summary>
+    private static object ExtractDeviceList(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+        var devices = new List<Dictionary<string, object>>();
+        foreach (ObjectId id in ms)
+        {
+            var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+            if (ent is not BlockReference br) continue;
+            var btr = (BlockTableRecord)tr.GetObject(br.BlockTableRecord, OpenMode.ForRead);
+            var blockName = btr.Name;
+            if (blockName.StartsWith("*")) continue;   // 匿名块跳过
+            // 设备块判定：块名含设备语义关键词（电气图典型——M2.4 真机实测后按图调整）
+            var hasAttrs = br.AttributeCollection is not null && br.AttributeCollection.Count > 0;
+            var isDevice = new[] { "设备", "灯", "插座", "箱", "泵", "开关", "探头", "模块", "报警", "烟感", "温感", "消火栓", "喷淋", "应急", "指示", "喇叭", "广播", "电话", "配电", "端子", "light", "socket", "box", "pump", "switch", "detector", "alarm" }
+                .Any(k => blockName.Contains(k, StringComparison.OrdinalIgnoreCase))
+                || hasAttrs;   // 带属性的块也视为候选设备（电气图设备块几乎都带属性标签）
+            if (!isDevice) continue;
+            var attrs = new Dictionary<string, object>();
+            var attrCollection = br.AttributeCollection;   // .NET 扩展属性（Autodesk.AutoCAD.DatabaseServices）
+            if (attrCollection is not null)
+            {
+                foreach (AttributeReference attr in attrCollection)
+                    attrs[attr.Tag] = attr.TextString ?? "";
+            }
+            devices.Add(new Dictionary<string, object>
+            {
+                ["block_name"] = blockName,
+                ["handle"] = br.Handle.ToString(),
+                ["position"] = new Dictionary<string, object> { ["x"] = br.Position.X, ["y"] = br.Position.Y },
+                ["attributes"] = attrs,
+            });
+        }
+        return new Dictionary<string, object> { ["devices"] = devices, ["total"] = devices.Count };
     }
 
 }

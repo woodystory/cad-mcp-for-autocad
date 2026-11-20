@@ -14,13 +14,25 @@ foreach ($dll in @("CadMcp.Bridge.dll", "CadMcp.Shared.dll", "acad25.dll")) {
     Copy-Item "$src\$dll" "$dst\$dll" -Force
 }
 
-Write-Host "== 步骤 3: 组合验证（Bridge/Shared 同批次——防半新半旧）==" -ForegroundColor Cyan
-$tBridge = (Get-Item "$dst\CadMcp.Bridge.dll").LastWriteTimeUtc
-$tShared = (Get-Item "$dst\CadMcp.Shared.dll").LastWriteTimeUtc
-if ([Math]::Abs(($tBridge - $tShared).TotalSeconds) -gt 60) {
-    throw "Bridge/Shared 非同批次（差 $([Math]::Abs(($tBridge - $tShared).TotalSeconds))s）——半新半旧组合会 TypeLoad"
+Write-Host "== 步骤 3: 新鲜度验证（部署版 >= 各源码最后修改时间——防部署旧产物）==" -ForegroundColor Cyan
+# 2026-11-20 修正：原"同批次"校验把增量编译的正常跳过误判为异常（只改 Bridge 时 Shared 合法不变）
+# 改判据：部署 DLL 的 mtime 必须 >= 对应源码目录的最新 mtime
+function Get-LatestSourceTime($projDir) {
+    $latest = [datetime]::MinValue
+    Get-ChildItem "$projDir" -Recurse -Filter "*.cs" | ForEach-Object {
+        if ($_.LastWriteTimeUtc -gt $latest) { $latest = $_.LastWriteTimeUtc }
+    }
+    return $latest
 }
-Write-Host "  同批次 OK"
+foreach ($pair in @(@("CadMcp.Bridge.dll", "src\CadMcp.Bridge"), @("CadMcp.Shared.dll", "src\CadMcp.Shared"))) {
+    $dllName = $pair[0]; $projRel = $pair[1]
+    $deployed = (Get-Item "$dst\$dllName").LastWriteTimeUtc
+    $srcTime = Get-LatestSourceTime "$PSScriptRoot\..\$projRel"
+    if ($deployed -lt $srcTime) {
+        throw "$dllName 部署版早于源码修改（$($srcTime.ToString('HH:mm:ss'))）——publish 未含最新代码"
+    }
+    Write-Host "  $dllName 新鲜度 OK"
+}
 
 Write-Host "== 步骤 4: 时间戳验证 ==" -ForegroundColor Cyan
 $now = Get-Date
