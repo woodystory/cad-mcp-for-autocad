@@ -103,10 +103,10 @@ public class CommandDispatcherTests
     public void Write_Command_Without_Target_Rejected()
     {
         var d = NewDispatcher();
-        // create_line 四闸过但无 target → TARGET_CHANGED（锁外 preflight 拒）
+        // create_line 四闸过但无 target → TARGET_UNCONFIRMED（锁外 preflight 拒）
         var frame = """{"id":"r7","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}}}""";
         var resp = d.Dispatch(frame);
-        Assert.Equal("TARGET_CHANGED", resp.Error!.Code);
+        Assert.Equal("TARGET_UNCONFIRMED", resp.Error!.Code);
     }
 
     [Fact]

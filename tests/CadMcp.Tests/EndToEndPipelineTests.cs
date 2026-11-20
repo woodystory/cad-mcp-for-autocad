@@ -49,7 +49,7 @@ public class EndToEndPipelineTests
         var tok = app.Transport.PipeName!.Replace("cad-mcp-", "");
         var frame = """{"id":"d7","cmd":"create_line","auth_token":"__TOK__","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}}}""".Replace("__TOK__", tok);
         var respFrame = app.Transport.ProcessFrame(frame);
-        Assert.Contains("TARGET_CHANGED", respFrame);
+        Assert.Contains("TARGET_UNCONFIRMED", respFrame);
     }
 
     [Fact]

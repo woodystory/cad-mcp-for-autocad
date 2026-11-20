@@ -321,12 +321,19 @@ private static object ListTextStyles(Dictionary<string, object> p)
         return new Dictionary<string, object> { ["highlighted"] = n };
     }
 
+    /// <summary>收敛自查修 C：空图防线——Extmin/Extmax 极端值检测（|值|>1e12 视为空图/未初始化）</summary>
+    private static bool ExtentsValid(Point3d min, Point3d max)
+        => Math.Abs(min.X) < 1e12 && Math.Abs(min.Y) < 1e12 && Math.Abs(max.X) < 1e12 && Math.Abs(max.Y) < 1e12;
+
     private static object ZoomExtents()
     {
         var doc = Application.DocumentManager.MdiActiveDocument!;
         var db = doc.Database;
         var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        if (!ExtentsValid(db.Extmin, db.Extmax))
+            throw new InvalidOperationException("图纸无有效内容（空图）——无法 extents 缩放");
         using var view = (ViewTableRecord)doc.Editor.GetCurrentView().Clone();
+        // 收敛自查修 B：TargetPoint 同步（防偏心——相机目标随中心移动）
         view.CenterPoint = new Point2d((db.Extmin.X + db.Extmax.X) / 2, (db.Extmin.Y + db.Extmax.Y) / 2);
         var w = Math.Max(db.Extmax.X - db.Extmin.X, 1.0);
         var hgt = Math.Max(db.Extmax.Y - db.Extmin.Y, 1.0);
