@@ -1,0 +1,127 @@
+using CadMcp.Shared.Discovery;
+
+namespace CadMcp.Server.Discovery;
+
+/// <summary>SDP §7.1.4⑨⑩⑪ — 目标甄别（M2.1-D1）：枚举+双因子存活+孤儿清理</summary>
+public sealed class TargetResolver
+{
+    private readonly string _discoveryDir;
+
+    public TargetResolver(string? discoveryDir = null)
+    {
+        _discoveryDir = discoveryDir ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp", "discovery");
+    }
+
+    /// <summary>⑨ ListAvailable：枚举+TryReadJson 逐字段（坏文件跳过）+⑩双因子+⑪孤儿顺带删</summary>
+    public List<DiscoveryInfo> ListAvailable()
+    {
+        var result = new List<DiscoveryInfo>();
+        if (!Directory.Exists(_discoveryDir)) return result;
+
+        foreach (var file in Directory.GetFiles(_discoveryDir, "cad-mcp-*.json"))
+        {
+            // ⑪ 孤儿清理前置：坏 JSON 直接删（解析失败=损坏残留）
+            DiscoveryInfo? info;
+            try
+            {
+                info = System.Text.Json.JsonSerializer.Deserialize<DiscoveryInfo>(
+                    File.ReadAllText(file),
+                    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+            catch
+            {
+                TryDelete(file);   // 坏文件=孤儿（⑪）
+                continue;
+            }
+            if (info is null || string.IsNullOrEmpty(info.Token))
+            {
+                TryDelete(file);   // 空壳=孤儿
+                continue;
+            }
+
+            // ⑩ 双因子存活：PID 活 + 启动时间匹配（防 PID 回收复用）
+            if (!IsAlive(info))
+            {
+                TryDelete(file);   // 死实例残留=孤儿（⑪"枚举时顺带"）
+                continue;
+            }
+
+            result.Add(info);
+        }
+        return result;
+    }
+
+    /// <summary>⑨ Resolve：year/pid:/id: 寻址 → 唯一匹配 / 多匹配不猜（AMBIGUOUS_TARGET）</summary>
+    public ResolveResult Resolve(string target)
+    {
+        var candidates = ListAvailable();
+
+        // pid:N 精确
+        if (target.StartsWith("pid:", StringComparison.OrdinalIgnoreCase))
+        {
+            var pidStr = target[4..];
+            candidates = candidates.Where(c => c.Pid.ToString() == pidStr).ToList();
+        }
+        else if (target == "latest" || target == "any")
+        {
+            // latest/any：唯一实例语义——多个不猜
+        }
+        else
+        {
+            // year 寻址：acad_version 字段（acad25/AutoCAD 2025）模糊含年份
+            candidates = candidates.Where(c => c.AcadVersion.Contains(target)).ToList();
+        }
+
+        if (candidates.Count == 0)
+            return new ResolveResult { Ok = false, Error = "TARGET_NOT_FOUND", Candidates = [] };
+        if (candidates.Count > 1)
+            return new ResolveResult
+            {
+                Ok = false,
+                Error = "AMBIGUOUS_TARGET",
+                Candidates = candidates,
+            };   // ⑨ 多匹配不猜
+        return new ResolveResult { Ok = true, Match = candidates[0], Candidates = candidates };
+    }
+
+    /// <summary>⑩ 双因子：进程活 + 启动时间匹配（防 PID 回收——启动时间不符=复用 PID 的别进程）</summary>
+    public static bool IsAlive(DiscoveryInfo info)
+    {
+        try
+        {
+            var proc = System.Diagnostics.Process.GetProcessById(info.Pid);
+            if (proc.HasExited) return false;
+            // 双因子第二支：启动时间比对（发现文件 ProcessStartUtc vs 进程实际启动时间）
+            if (info.ProcessStartUtc != default)
+            {
+                var localStart = proc.StartTime.ToUniversalTime();
+                if (Math.Abs((localStart - info.ProcessStartUtc).TotalSeconds) > 120)
+                    return false;   // PID 被回收复用（启动时间差 >2min）
+            }
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;   // PID 不存在
+        }
+        catch (Exception)
+        {
+            return false;   // 权限/已退出竞态——保守剔除
+        }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try { File.Delete(file); } catch { /* ⑪ 删除失败不阻塞枚举 */ }
+    }
+}
+
+/// <summary>⑨ Resolve 输出（多匹配不猜——候选列表给 LLM 自选）</summary>
+public sealed class ResolveResult
+{
+    public bool Ok { get; init; }
+    public DiscoveryInfo? Match { get; init; }
+    public string? Error { get; init; }               // TARGET_NOT_FOUND / AMBIGUOUS_TARGET
+    public required List<DiscoveryInfo> Candidates { get; init; }
+}
