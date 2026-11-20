@@ -47,6 +47,8 @@ public static class LoggedCall
         log.Add("④Capture 惰性绑定: 惰性（M2.1 接入）");
         // ⑤ 目录单推（≤3 重试不阻塞——M2.2 Discovery 单推，此处占位）
         log.Add("⑤目录单推: ≤3 重试不阻塞（M2.2 接入）");
+        // ⑤.5 发送前 Validate（⑬字节出栈前最后一道——M2.1-D4 联动接线）
+        // （真 Binding 接入由 M2.2 宿主调用侧传入——此处保留扩展点：⑥步内部 Validate 在 Sender 实现里）
         // ⑥ SendBoundAsync
         var cmd = Mapping.ToolCommandMap.ToBridgeCommand(toolName);
         log.Add($"⑥SendBoundAsync: {toolName} → {cmd}");
