@@ -61,6 +61,48 @@ public class DwgMcpConfigTests : IDisposable
         ok.ValidateResponseBudget();                     // 合法值不抛
     }
 
+
+    [Fact]
+    public void Cli_Port_Overrides_Env_And_File()
+    {
+        var tmp = Path.GetTempFileName();
+        File.WriteAllText(tmp, """{"httpPort":1111}""");
+        SetEnv("DWGMCP_HTTP_PORT", "2222");
+        var cfg = DwgMcpConfig.Load(["--port", "3333"], tmp);
+        Assert.Equal(3333, cfg.HttpPort);                // CLI > env(2222) > 文件(1111)
+        File.Delete(tmp);
+    }
+
+    [Fact]
+    public void Cli_Budget_Overrides_Env()
+    {
+        SetEnv("DWGMCP_BUDGET", "500000");
+        var cfg = DwgMcpConfig.Load(["--budget", "2000000"], null);
+        Assert.Equal(2000000, cfg.ResponseBudgetBytes);  // CLI > env
+    }
+
+    [Fact]
+    public void Env_Port_Overrides_File()
+    {
+        var tmp = Path.GetTempFileName();
+        File.WriteAllText(tmp, """{"httpPort":1111}""");
+        SetEnv("DWGMCP_HTTP_PORT", "2222");
+        var cfg = DwgMcpConfig.Load([], tmp);
+        Assert.Equal(2222, cfg.HttpPort);                // env > 文件
+        File.Delete(tmp);
+    }
+
+    [Fact]
+    public void Invalid_Env_Number_Falls_Back_To_File()
+    {
+        var tmp = Path.GetTempFileName();
+        File.WriteAllText(tmp, """{"httpPort":1111}""");
+        SetEnv("DWGMCP_HTTP_PORT", "not_a_number");
+        var cfg = DwgMcpConfig.Load([], tmp);
+        Assert.Equal(1111, cfg.HttpPort);                // 非法 env 静默回退文件值
+        File.Delete(tmp);
+    }
+
     [Fact]
     public void Defaults_ReadOnly_True_SendCode_False()
     {
