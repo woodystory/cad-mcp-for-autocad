@@ -1,3 +1,5 @@
+using CadMcp.Shared.Envelope;
+
 namespace CadMcp.Bridge.Transport;
 
 /// <summary>M1.7 实测日志（%LOCALAPPDATA%/cad-mcp/loop.log——链路断点取证）</summary>

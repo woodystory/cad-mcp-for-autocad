@@ -1,6 +1,7 @@
 using CadMcp.Bridge.Commands;
 using CadMcp.Bridge.Lifecycle;
 using CadMcp.Bridge.Transport;
+using CadMcp.Shared.Envelope;
 using Xunit;
 
 namespace CadMcp.Tests;

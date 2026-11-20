@@ -1,4 +1,4 @@
-namespace CadMcp.Bridge.Transport;
+namespace CadMcp.Shared.Envelope;
 
 /// <summary>SDP §4.4-B — 帧限流五常量（M1.0 骨架）+ NDJSON 逐行帧读写（M1.3-3 实现）</summary>
 public static class FramingLimits

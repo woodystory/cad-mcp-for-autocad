@@ -1,4 +1,5 @@
 using CadMcp.Bridge.Transport;
+using CadMcp.Shared.Envelope;
 using Xunit;
 
 namespace CadMcp.Tests;
