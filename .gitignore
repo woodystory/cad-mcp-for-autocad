@@ -15,3 +15,5 @@ vendor-ref/
 # 测试产物
 TestResults/
 *.trx
+tests/fixtures/*.dwl2
+tests/fixtures/*.lock
