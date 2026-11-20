@@ -49,7 +49,8 @@ public sealed class TargetResolver
 
             result.Add(info);
         }
-        return result;
+        // M1.2 设计：per-pid + year alias 两份原子写——同 endpoint=同一实例的别名，去重（否则自见 AMBIGUOUS）
+        return result.GroupBy(r => r.Endpoint).Select(g => g.First()).ToList();
     }
 
     /// <summary>⑨ Resolve：year/pid:/id: 寻址 → 唯一匹配 / 多匹配不猜（AMBIGUOUS_TARGET）</summary>

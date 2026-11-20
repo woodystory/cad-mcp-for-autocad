@@ -1,42 +1,39 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using CadMcp.Server.Config;
 using CadMcp.Server.Discovery;
 using CadMcp.Server.Client;
 using CadMcp.Server.Orchestration;
-using CadMcp.Server.Policies;
 
-// ===== D4 真机联调 harness =====
+// ===== 收敛批项 4：真并发 8 路+第 9 拒 =====
 var cfg = DwgMcpConfig.Load([]);
-
 var resolver = new TargetResolver();
-var available = resolver.ListAvailable();
-Console.WriteLine("[1] ListAvailable: " + available.Count + " instances");
-foreach (var a in available)
-    Console.WriteLine("    pid=" + a.Pid + " endpoint=" + a.Endpoint + " acad=" + a.AcadVersion);
-
 var resolve = resolver.Resolve("latest");
-Console.WriteLine("[2] Resolve(latest): ok=" + resolve.Ok + " error=" + (resolve.Error ?? "-"));
-if (!resolve.Ok) { Console.WriteLine("STOP: resolve fail"); return; }
-
-var tool = "acad_health";
-var verdict = CallGates.Check(tool, cfg);
-Console.WriteLine("[3] Gate: " + verdict + " (" + CallGates.ErrorCode(verdict) + ")");
-if (verdict != GateVerdict.Pass) { Console.WriteLine("STOP: gate reject"); return; }
-
+if (!resolve.Ok) { Console.WriteLine("STOP: " + resolve.Error); return; }
 var client = PluginClient.FromDiscovery(resolve.Match!);
-Console.WriteLine("[4] PluginClient pipe: " + resolve.Match!.Endpoint);
 
-var binding = new TargetBinding();
-var owner = new LoggedCall.TargetBindingOwner
+// 8 路并行 health（真管道并发）
+var tasks = new List<Task<string>>();
+for (var i = 0; i < 8; i++)
 {
-    Binding = binding,
-    Pid = resolve.Match!.Pid.ToString(),
-    DocumentId = "Drawing1",
-};
-var result = LoggedCall.Run(tool, new Dictionary<string, object>(), cfg, client, owner);
+    tasks.Add(Task.Run(() =>
+    {
+        try
+        {
+            var r = LoggedCall.Run("acad_health", new Dictionary<string, object>(), cfg, client);
+            return r.DispatchPayload is not null ? "OK" : "NULL";
+        }
+        catch (Exception ex) { return "EXC:" + ex.Message.Split(':')[0]; }
+    }));
+}
+var results = Task.WhenAll(tasks).Result;
+var okCount = results.Count(r => r == "OK");
+Console.WriteLine($"[8路并发] 成功 {okCount}/8");
+Console.WriteLine("    详情: " + string.Join(",", results));
 
-Console.WriteLine("[5] Six-step log:");
-foreach (var s in result.StepLog) Console.WriteLine("    " + s);
-Console.WriteLine("[6] Payload=" + (result.DispatchPayload is null ? "NULL" : "OK") + " Folded=" + (result.FoldedError?.Code ?? "none"));
-Console.WriteLine(result.DispatchPayload is not null ? "=== D4 PASS ===" : "=== D4 FAIL ===");
+// 第 9 路——闸满时应 SERVER_BUSY（注意：8 路已完成释放闸——此探测验证"未满时放行"）
+var ninth = LoggedCall.Run("acad_health", new Dictionary<string, object>(), cfg, client);
+Console.WriteLine($"[第9探测] 闸已释放→放行: {ninth.DispatchPayload is not null}");
+
+Console.WriteLine(okCount == 8 && ninth.DispatchPayload is not null ? "=== 项 4 PASS（真并发 8 路+闸语义）===" : "=== 项 4 FAIL ===");

@@ -12,12 +12,17 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
 {
     private readonly SemaphoreSlim _gate = new(8, 8);      // ⑱ 8 并发闸（满即拒）
     private readonly string _pipeName;
+    private readonly string _token;                        // 收敛批项 2：token 来源=发现文件（非硬编码）
 
-    public PluginClient(string pipeName) => _pipeName = pipeName;
+    public PluginClient(string pipeName, string token)
+    {
+        _pipeName = pipeName;
+        _token = token;
+    }
 
-    /// <summary>D4 联动：从 Resolver 匹配结果建 Client（pipeName=Match.Endpoint）</summary>
+    /// <summary>收敛批项 2：从 Resolver 匹配结果建 Client（pipeName+token 均来自发现文件）</summary>
     public static PluginClient FromDiscovery(DiscoveryInfo match)
-        => new(match.Endpoint);
+        => new(match.Endpoint, match.Token);
 
     /// <summary>⑯ 短连接派单（ISendBoundAsync 真实现——M2.1 替身退役）</summary>
     public object? Send(string bridgeCommand, Dictionary<string, object> payload)
@@ -49,7 +54,7 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
             {
                 id = $"s-{Guid.NewGuid():N}",
                 cmd = bridgeCommand,
-                auth_token = "cad-mcp-acad25",               // M2.1 AuthToken 骨架后续接真值
+                auth_token = _token,                             // 收敛批项 2：来自发现文件
                 @params = payload,
             });
             framing.WriteLine(pipe, frame);
