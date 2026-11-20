@@ -15,6 +15,10 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
 
     public PluginClient(string pipeName) => _pipeName = pipeName;
 
+    /// <summary>D4 联动：从 Resolver 匹配结果建 Client（pipeName=Match.Endpoint）</summary>
+    public static PluginClient FromDiscovery(DiscoveryInfo match)
+        => new(match.Endpoint);
+
     /// <summary>⑯ 短连接派单（ISendBoundAsync 真实现——M2.1 替身退役）</summary>
     public object? Send(string bridgeCommand, Dictionary<string, object> payload)
     {
@@ -31,7 +35,14 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
             // ⑯ connect-per-request：新建→发→收→Dispose
             using var pipe = new NamedPipeClientStream(".", _pipeName,
                 PipeDirection.InOut, PipeOptions.Asynchronous);
-            pipe.Connect(5000);    // connect timeout（§矩阵：安全重试）
+            try
+            {
+                pipe.Connect(5000);    // connect timeout（§矩阵：安全重试）
+            }
+            catch (TimeoutException)
+            {
+                throw new InvalidOperationException("CONNECT_TIMEOUT: 管道连接超时（5s）——安全重试（未投递，无副作用）");
+            }
             var framing = new Framing();
 
             var frame = System.Text.Json.JsonSerializer.Serialize(new

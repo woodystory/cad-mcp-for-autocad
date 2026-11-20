@@ -1,4 +1,5 @@
 using CadMcp.Server.Config;
+using CadMcp.Server.Client;
 using CadMcp.Server.Policies;
 using CadMcp.Shared.Envelope;
 
@@ -25,11 +26,20 @@ public static class LoggedCall
         object? Send(string bridgeCommand, Dictionary<string, object> payload);
     }
 
+    /// <summary>六步真数据载体（D4 联动——Resolver 结果+Binding 引用）</summary>
+    public sealed class TargetBindingOwner
+    {
+        public TargetBinding? Binding { get; init; }
+        public string? Pid { get; init; }
+        public string? DocumentId { get; init; }
+    }
+
     /// <summary>六步编排（⑥过程句逐字落地）</summary>
     public static LoggedCallResult Run(
         string toolName, Dictionary<string, object> args,
         DwgMcpConfig cfg, ISendBoundAsync sender,
-        Func<string, McpError>? clientFold = null)   // ⑧ Client 层折返注入（M2.2 前=测试注入）
+        TargetBindingOwner? owner = null,
+        Func<string, McpError>? clientFold = null)   // ⑧ Client 层折返注入
     {
         var log = new List<string>();
 
@@ -43,10 +53,18 @@ public static class LoggedCall
         log.Add($"②代码闸: {(cfg.SendCodeEnabled ? "开(占位)" : "关")}");
         // ③ 测试注入（测试钩子位——生产恒空）
         log.Add("③测试注入: 无");
-        // ④ Capture 惰性绑定（A1 图指纹——M2.1 TargetBinding 接入，此处占位日志）
-        log.Add("④Capture 惰性绑定: 惰性（M2.1 接入）");
-        // ⑤ 目录单推（≤3 重试不阻塞——M2.2 Discovery 单推，此处占位）
-        log.Add("⑤目录单推: ≤3 重试不阻塞（M2.2 接入）");
+        // ④ Capture 惰性绑定（真调 Binding.Capture——M2.1-D2 组件接入）
+        if (owner is not null && owner.Binding is not null)
+        {
+            owner.Binding.Capture(owner.Pid!, owner.DocumentId!);
+            log.Add($"④Capture: pid={owner.Pid} doc={owner.DocumentId}");
+        }
+        else
+        {
+            log.Add("④Capture: 惰性（无 Binding 场景——查询类直通）");
+        }
+        // ⑤ 目录单推（≤3 重试不阻塞——server 目录注册属 M2.4 波 1 前置，此处占位如实）
+        log.Add("⑤目录单推: ≤3 重试不阻塞（M2.4 波 1 接入——目录站 listing）");
         // ⑤.5 发送前 Validate（⑬字节出栈前最后一道——M2.1-D4 联动接线）
         // （真 Binding 接入由 M2.2 宿主调用侧传入——此处保留扩展点：⑥步内部 Validate 在 Sender 实现里）
         // ⑥ SendBoundAsync
