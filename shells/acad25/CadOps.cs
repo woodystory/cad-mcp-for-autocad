@@ -1,4 +1,5 @@
 using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.Colors;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 
@@ -31,6 +32,29 @@ public static class CadOps
             "zoom_to_entity" => ZoomToEntity(p),
             "extract_device_list" => ExtractDeviceList(p),
             "_target_stamp" => TargetStamp(p),
+            "create_circle" => CreateCircle(p),
+            "create_arc" => CreateArc(p),
+            "create_polyline" => CreatePolyline(p),
+            "create_spline" => CreateSpline(p),
+            "create_ellipse" => CreateEllipse(p),
+            "create_hatch" => CreateHatch(p),
+            "create_text" => CreateText(p),
+            "create_dimension" => CreateDimension(p),
+            "create_block" => CreateBlock(p),
+            "insert_block" => InsertBlock(p),
+            "block_intersect" => BlockIntersect(p),
+            "set_layer_props" => SetLayerProps(p),
+            "modify_entity" => ModifyEntity(p),
+            "write_xdata" => WriteXData(p),
+            "add_group" => AddGroup(p),
+            "delete_group" => DeleteGroup(p),
+            "create_dwg" => CreateDwg(p),
+            "create_dwg2" => CreateDwg2(p),
+            "set_entity_visibility" => SetEntityVisibility(p),
+            "read_dwg_offline" => ReadDwgOffline(p),
+            "measure_distance" => MeasureDistance(p),
+            "intersect_with" => IntersectWith(p),
+            "point_in_poly" => PointInPoly(p),
             _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M3.1）"),
         };
     }
@@ -89,6 +113,13 @@ public static class CadOps
     }
 
     /// <summary>嵌套取值：params.point.x——JsonElement/Dictionary 双态兼容</summary>
+    private static double GetDouble(Dictionary<string, object> p, string key)
+    {
+        if (!p.TryGetValue(key, out var v)) throw new ArgumentException($"缺少参数 {key}");
+        if (v is System.Text.Json.JsonElement je) return je.GetDouble();
+        return Convert.ToDouble(v);
+    }
+
     private static double GetDouble(Dictionary<string, object> p, string outer, string inner)
     {
         if (!p.TryGetValue(outer, out var v)) throw new ArgumentException($"缺少参数 {outer}");
@@ -485,6 +516,362 @@ private static object ListTextStyles(Dictionary<string, object> p)
             ["captured_utc"] = DateTime.UtcNow.ToString("o"),
             ["entity_count"] = ms.Cast<ObjectId>().Count(),
         };
+    }
+
+
+
+    // ==================== M3.1-D2 图形创建族 ====================
+
+    private static string AppendEntity(Transaction tr, Entity ent)
+    {
+        var db = ((BlockTableRecord)tr.GetObject(((BlockTable)tr.GetObject(ent.Database.BlockTableId, OpenMode.ForRead))[BlockTableRecord.ModelSpace], OpenMode.ForRead));
+        var id = db.AppendEntity(ent);
+        tr.AddNewlyCreatedDBObject(ent, true);
+        return ent.Handle.ToString();
+    }
+
+    private static Dictionary<string, object> EntityResult(string handle, string type) =>
+        new() { ["handle"] = handle, ["entity"] = type };
+
+    private static object CreateCircle(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var cx = GetDouble(p, "center", "x"); var cy = GetDouble(p, "center", "y");
+        var r = GetDouble(p, "radius");
+        var circle = new Circle(new Point3d(cx, cy, 0), Vector3d.ZAxis, r);
+        return EntityResult(AppendEntity(tr, circle), "Circle");
+    }
+
+    private static object CreateArc(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var cx = GetDouble(p, "center", "x"); var cy = GetDouble(p, "center", "y");
+        var r = GetDouble(p, "radius");
+        var start = GetDouble(p, "start_angle"); var end = GetDouble(p, "end_angle");
+        var arc = new Arc(new Point3d(cx, cy, 0), r, start, end);
+        return EntityResult(AppendEntity(tr, arc), "Arc");
+    }
+
+    private static object CreatePolyline(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var pts = ((System.Text.Json.JsonElement)p["points"]).EnumerateArray()
+            .Select(pt => new Point2d(pt.GetProperty("x").GetDouble(), pt.GetProperty("y").GetDouble())).ToList();
+        if (pts.Count < 2) throw new InvalidOperationException("polyline 至少 2 个点");
+        var pl = new Polyline();
+        for (var i = 0; i < pts.Count; i++) pl.AddVertexAt(i, pts[i], 0, 0, 0);
+        return EntityResult(AppendEntity(tr, pl), "Polyline");
+    }
+
+    private static object CreateSpline(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var pts = ((System.Text.Json.JsonElement)p["points"]).EnumerateArray()
+            .Select(pt => new Point3d(pt.GetProperty("x").GetDouble(), pt.GetProperty("y").GetDouble(), 0)).ToList();
+        if (pts.Count < 2) throw new InvalidOperationException("spline 至少 2 个点");
+        var pc = new Point3dCollection(pts.ToArray());
+        var spline = new Spline(pc, 3, 0.0000001);   // fitPoints+degree+tolerance
+        return EntityResult(AppendEntity(tr, spline), "Spline");
+    }
+
+    private static object CreateEllipse(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var cx = GetDouble(p, "center", "x"); var cy = GetDouble(p, "center", "y");
+        var mx = GetDouble(p, "major_axis", "x"); var my = GetDouble(p, "major_axis", "y");
+        var ratio = GetDouble(p, "ratio");
+        var ell = new Ellipse(new Point3d(cx, cy, 0), Vector3d.ZAxis, new Vector3d(mx, my, 0), ratio, 0, 2 * Math.PI);
+        return EntityResult(AppendEntity(tr, ell), "Ellipse");
+    }
+
+    private static object CreateHatch(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        // v1.0 收窄版（§9.3-#7）：预定义图案+单闭合边界（boundary_handle 已存在的闭合实体）
+        var pattern = p.TryGetValue("pattern", out var pat) ? ((System.Text.Json.JsonElement)pat).GetString()! : "SOLID";
+        if (!p.TryGetValue("boundary_handle", out var bh)) throw new InvalidOperationException("create_hatch 必填 boundary_handle");
+        var boundaryHandle = ((System.Text.Json.JsonElement)bh).GetString()!;
+        var ent = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, boundaryHandle) ?? throw new InvalidOperationException($"边界句柄 {boundaryHandle} 未找到");
+        var hatch = new Hatch();
+        AppendEntity(tr, hatch);
+        hatch.SetHatchPattern(HatchPatternType.PreDefined, pattern);
+        var ids = new ObjectIdCollection { ent.ObjectId };
+        hatch.AppendLoop(HatchLoopTypes.Outermost, ids);
+        hatch.EvaluateHatch(true);
+        return EntityResult(hatch.Handle.ToString(), "Hatch");
+    }
+
+    // ==================== M3.1-D3 注记与块族 ====================
+
+    private static object CreateText(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var x = GetDouble(p, "position", "x"); var y = GetDouble(p, "position", "y");
+        var text = p.TryGetValue("text", out var t) ? ((System.Text.Json.JsonElement)t).GetString()! : "";
+        var height = p.TryGetValue("height", out var h) && h is System.Text.Json.JsonElement hE ? hE.GetDouble() : 2.5;
+        var dbText = new DBText { Position = new Point3d(x, y, 0), TextString = text, Height = height };
+        return EntityResult(AppendEntity(tr, dbText), "DBText");
+    }
+
+    private static object CreateDimension(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        // v1.0 收窄版：线性+对齐
+        var x1 = GetDouble(p, "p1", "x"); var y1 = GetDouble(p, "p1", "y");
+        var x2 = GetDouble(p, "p2", "x"); var y2 = GetDouble(p, "p2", "y");
+        var dim = new AlignedDimension(
+            new Point3d(x1, y1, 0), new Point3d(x2, y2, 0),
+            new Point3d((x1 + x2) / 2, (y1 + y2) / 2 - 5, 0), null,
+            Application.DocumentManager.MdiActiveDocument!.Database.Dimstyle);
+        return EntityResult(AppendEntity(tr, dim), "AlignedDimension");
+    }
+
+    private static object CreateBlock(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+        var db = Application.DocumentManager.MdiActiveDocument!.Database;
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        if (bt.Has(name)) return new Dictionary<string, object> { ["name"] = name, ["existed"] = true };
+        var btr = new BlockTableRecord { Name = name };
+        bt.UpgradeOpen();
+        var id = bt.Add(btr);
+        tr.AddNewlyCreatedDBObject(btr, true);
+        bt.DowngradeOpen();
+        return new Dictionary<string, object> { ["name"] = name, ["created"] = true };
+    }
+
+    private static object InsertBlock(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+        var x = GetDouble(p, "position", "x"); var y = GetDouble(p, "position", "y");
+        var db = Application.DocumentManager.MdiActiveDocument!.Database;
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        if (!bt.Has(name)) throw new InvalidOperationException($"块 {name} 不存在——先 create_block");
+        var br = new BlockReference(new Point3d(x, y, 0), bt[name]);
+        return EntityResult(AppendEntity(tr, br), "BlockReference");
+    }
+
+    // ==================== M3.1-D4 修改与组族 ====================
+
+    private static object BlockIntersect(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var h1 = ((System.Text.Json.JsonElement)p["handle1"]).GetString()!;
+        var h2 = ((System.Text.Json.JsonElement)p["handle2"]).GetString()!;
+        var e1 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h1) ?? throw new InvalidOperationException($"句柄 {h1} 未找到");
+        var e2 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h2) ?? throw new InvalidOperationException($"句柄 {h2} 未找到");
+        var pts = new Point3dCollection();
+        e1.IntersectWith(e2, Intersect.OnBothOperands, pts, IntPtr.Zero.ToInt64(), IntPtr.Zero.ToInt64());
+        var list = new List<Dictionary<string, object>>();
+        foreach (Point3d pt in pts)
+            list.Add(new Dictionary<string, object> { ["x"] = pt.X, ["y"] = pt.Y });
+        return new Dictionary<string, object> { ["intersections"] = list, ["count"] = list.Count };
+    }
+
+    private static object SetLayerProps(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+        var db = Application.DocumentManager.MdiActiveDocument!.Database;
+        var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+        if (!lt.Has(name)) throw new InvalidOperationException($"层 {name} 不存在");
+        var ltr = (LayerTableRecord)tr.GetObject(lt[name], OpenMode.ForWrite);
+        var changed = new Dictionary<string, object>();
+        if (p.TryGetValue("color", out var col))
+        {
+            ltr.Color = Color.FromColorIndex(ColorMethod.ByAci, (short)((System.Text.Json.JsonElement)col).GetInt16());
+            changed["color"] = "set";
+        }
+        if (p.TryGetValue("frozen", out var fr))
+        {
+            ltr.IsFrozen = ((System.Text.Json.JsonElement)fr).GetBoolean();
+            changed["frozen"] = ltr.IsFrozen;
+        }
+        return new Dictionary<string, object> { ["layer"] = name, ["changed"] = changed };
+    }
+
+    private static object ModifyEntity(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        var ent = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        ent.UpgradeOpen();
+        var changed = new Dictionary<string, object>();
+        if (p.TryGetValue("layer", out var layer))
+        {
+            ent.Layer = ((System.Text.Json.JsonElement)layer).GetString()!;
+            changed["layer"] = ent.Layer;
+        }
+        if (p.TryGetValue("color_index", out var ci))
+        {
+            ent.Color = Color.FromColorIndex(ColorMethod.ByAci, (short)((System.Text.Json.JsonElement)ci).GetInt16());
+            changed["color_index"] = ent.Color.ColorIndex;
+        }
+        return new Dictionary<string, object> { ["handle"] = handle, ["changed"] = changed };
+    }
+
+    private static object WriteXData(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        var appName = p.TryGetValue("app", out var ap) ? ((System.Text.Json.JsonElement)ap).GetString()! : "CADMCP";
+        var values = ((System.Text.Json.JsonElement)p["values"]).EnumerateArray().Select(v => v.GetString() ?? "").ToList();
+        var db = Application.DocumentManager.MdiActiveDocument!.Database;
+        // RegApp 注册（幂等）
+        var regapps = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+        if (!regapps.Has(appName))
+        {
+            regapps.UpgradeOpen();
+            regapps.Add(new RegAppTableRecord { Name = appName });
+            tr.AddNewlyCreatedDBObject(new RegAppTableRecord { Name = appName }, true);
+            regapps.DowngradeOpen();
+        }
+        var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        ent.UpgradeOpen();
+        var rb = new ResultBuffer();
+        rb.Add(new TypedValue((int)DxfCode.ExtendedDataRegAppName, appName));
+        foreach (var v in values) rb.Add(new TypedValue((int)DxfCode.ExtendedDataAsciiString, v));
+        ent.XData = rb;
+        return new Dictionary<string, object> { ["handle"] = handle, ["app"] = appName, ["written"] = values.Count };
+    }
+
+    private static object AddGroup(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+        var handles = p.TryGetValue("handles", out var hs)
+            ? ((System.Text.Json.JsonElement)hs).EnumerateArray().Select(h => h.GetString()!).ToList()
+            : new List<string>();
+        var db = Application.DocumentManager.MdiActiveDocument!.Database;
+        var dict = (DBDictionary)tr.GetObject(db.GroupDictionaryId, OpenMode.ForWrite);
+        var group = new Group(name, true);
+        dict.UpgradeOpen();
+        var gid = dict.SetAt(name, group);
+        tr.AddNewlyCreatedDBObject(group, true);
+        foreach (var h in handles)
+        {
+            var ent = FindByHandle(tr, db, h) ?? throw new InvalidOperationException($"句柄 {h} 未找到");
+            group.Append(ent.ObjectId);
+        }
+        return new Dictionary<string, object> { ["group"] = name, ["members"] = handles.Count };
+    }
+
+    private static object DeleteGroup(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+        var db = Application.DocumentManager.MdiActiveDocument!.Database;
+        var dict = (DBDictionary)tr.GetObject(db.GroupDictionaryId, OpenMode.ForWrite);
+        if (!dict.Contains(name)) throw new InvalidOperationException($"组 {name} 不存在");
+        dict.UpgradeOpen();
+        dict.Remove(dict.GetAt(name));
+        return new Dictionary<string, object> { ["group"] = name, ["deleted"] = true };
+    }
+
+    // ==================== M3.1-D5 杂项 ====================
+
+    private static object CreateDwg(Dictionary<string, object> p)
+    {
+        // create_dwg：新建空白 DWG 文件（不加入当前会话——存盘到指定路径）
+        var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
+        var db = new Database(false, true);
+        db.SaveAs(path, DwgVersion.Current);
+        return new Dictionary<string, object> { ["path"] = path, ["created"] = true };
+    }
+
+    private static object CreateDwg2(Dictionary<string, object> p)
+    {
+        // create_dwg2：基于模板新建
+        var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
+        var template = p.TryGetValue("template", out var t) ? ((System.Text.Json.JsonElement)t).GetString()! : "acad.dwt";
+        var db = new Database(true, false);
+        db.ReadDwgFile(template, FileOpenMode.OpenForReadAndAllShare, true, null);
+        db.SaveAs(path, DwgVersion.Current);
+        return new Dictionary<string, object> { ["path"] = path, ["template"] = template, ["created"] = true };
+    }
+
+    private static object SetEntityVisibility(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        var visible = p.TryGetValue("visible", out var v) && ((System.Text.Json.JsonElement)v).GetBoolean();
+        var ent = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        ent.UpgradeOpen();
+        ent.Visible = visible;
+        return new Dictionary<string, object> { ["handle"] = handle, ["visible"] = visible };
+    }
+
+    // ==================== M3.1-D6 Z 系清零（§9.3-#18） ====================
+
+    private static object ReadDwgOffline(Dictionary<string, object> p)
+    {
+        var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
+        if (!File.Exists(path)) throw new InvalidOperationException($"文件不存在: {path}");
+        var db = new Database(false, true);
+        db.ReadDwgFile(path, FileOpenMode.OpenForReadAndAllShare, false, null);
+        using var tr = db.TransactionManager.StartTransaction();
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+        var layers = new List<string>();
+        var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+        foreach (ObjectId id in lt)
+            layers.Add(((LayerTableRecord)tr.GetObject(id, OpenMode.ForRead)).Name);
+        var entityTypes = new Dictionary<string, int>();
+        foreach (ObjectId id in ms)
+        {
+            var e = (Entity)tr.GetObject(id, OpenMode.ForRead);
+            var t = e.GetType().Name;
+            entityTypes[t] = entityTypes.GetValueOrDefault(t) + 1;
+        }
+        return new Dictionary<string, object>
+        {
+            ["path"] = path,
+            ["layer_count"] = layers.Count,
+            ["layers"] = layers,
+            ["entity_summary"] = entityTypes,
+        };
+    }
+
+    private static object MeasureDistance(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var h1 = ((System.Text.Json.JsonElement)p["handle1"]).GetString()!;
+        var h2 = ((System.Text.Json.JsonElement)p["handle2"]).GetString()!;
+        var e1 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h1) ?? throw new InvalidOperationException($"句柄 {h1} 未找到");
+        var e2 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h2) ?? throw new InvalidOperationException($"句柄 {h2} 未找到");
+        var ext1 = e1.GeometricExtents; var ext2 = e2.GeometricExtents;
+        var dx = (ext1.MinPoint.X + ext1.MaxPoint.X) / 2 - (ext2.MinPoint.X + ext2.MaxPoint.X) / 2;
+        var dy = (ext1.MinPoint.Y + ext1.MaxPoint.Y) / 2 - (ext2.MinPoint.Y + ext2.MaxPoint.Y) / 2;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
+        return new Dictionary<string, object> { ["handle1"] = h1, ["handle2"] = h2, ["distance"] = dist };
+    }
+
+    private static object IntersectWith(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        return BlockIntersect(p);   // 同 BlockIntersect（曲线交点）
+    }
+
+    private static object PointInPoly(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var x = GetDouble(p, "point", "x"); var y = GetDouble(p, "point", "y");
+        var handle = ((System.Text.Json.JsonElement)p["polyline_handle"]).GetString()!;
+        var poly = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, handle) as Polyline
+            ?? throw new InvalidOperationException($"句柄 {handle} 非多段线");
+        // 射线法
+        var pts = new List<Point2d>();
+        for (var i = 0; i < poly.NumberOfVertices; i++) pts.Add(poly.GetPoint2dAt(i));
+        bool inside = false;
+        for (int i = 0, j = pts.Count - 1; i < pts.Count; j = i++)
+        {
+            if ((pts[i].Y > y) != (pts[j].Y > y) &&
+                x < (pts[j].X - pts[i].X) * (y - pts[i].Y) / (pts[j].Y - pts[i].Y) + pts[i].X)
+                inside = !inside;
+        }
+        return new Dictionary<string, object> { ["point"] = new Dictionary<string, object> { ["x"] = x, ["y"] = y }, ["inside"] = inside };
     }
 
 }
