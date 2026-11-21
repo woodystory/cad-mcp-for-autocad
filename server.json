@@ -1,0 +1,322 @@
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/sdk@latest/schema.json",
+  "name": "cad-mcp",
+  "displayName": "CAD-MCP — AutoCAD via Model Context Protocol",
+  "version": "0.1.0",
+  "description": "Let any MCP host drive desktop AutoCAD through the standard MCP interface: query, create, modify, batch-edit with rollback, and extract device lists.",
+  "transports": {
+    "stdio": "Host spawns bridge over stdin/stdout (zero-config, zero-port).",
+    "http": "Long-running process on 127.0.0.1:8000/mcp (multiple clients share one CAD instance)."
+  },
+  "license": "Apache-2.0",
+  "tools": [
+    {
+      "name": "add_group",
+      "description": "Create a group with entity handles",
+      "required_params": [
+        "name",
+        "handles"
+      ]
+    },
+    {
+      "name": "batch_execute",
+      "description": "Batch orchestration: run ops in shared transaction; hard-fail pauses with rollback/stop/skip options",
+      "required_params": [
+        "ops"
+      ]
+    },
+    {
+      "name": "block_intersect",
+      "description": "Find intersections between two entities by handles",
+      "required_params": [
+        "block_name",
+        "target"
+      ]
+    },
+    {
+      "name": "create_arc",
+      "description": "Create an Arc (center+radius+angles)",
+      "required_params": [
+        "center",
+        "radius",
+        "start_angle",
+        "end_angle"
+      ]
+    },
+    {
+      "name": "create_block",
+      "description": "Create block definition (empty container)",
+      "required_params": [
+        "name",
+        "entities"
+      ]
+    },
+    {
+      "name": "create_circle",
+      "description": "Create a Circle (center+radius)",
+      "required_params": [
+        "center",
+        "radius"
+      ]
+    },
+    {
+      "name": "create_dimension",
+      "description": "Create aligned dimension (p1→p2)",
+      "required_params": [
+        "p1",
+        "p2",
+        "dim_line_pos"
+      ]
+    },
+    {
+      "name": "create_dwg",
+      "description": "Create new empty DWG file at path",
+      "required_params": [
+        "path"
+      ]
+    },
+    {
+      "name": "create_dwg2",
+      "description": "Create new DWG from template",
+      "required_params": [
+        "path",
+        "template"
+      ]
+    },
+    {
+      "name": "create_ellipse",
+      "description": "Create an Ellipse (center+major axis+ratio)",
+      "required_params": [
+        "center",
+        "major",
+        "minor"
+      ]
+    },
+    {
+      "name": "create_hatch",
+      "description": "Create a Hatch (predefined pattern, single closed boundary)",
+      "required_params": [
+        "pattern",
+        "boundary_handle"
+      ]
+    },
+    {
+      "name": "create_line",
+      "description": "Create a Line (p1→p2)",
+      "required_params": [
+        "p1",
+        "p2"
+      ]
+    },
+    {
+      "name": "create_polyline",
+      "description": "Create a Polyline (vertex list)",
+      "required_params": [
+        "points"
+      ]
+    },
+    {
+      "name": "create_spline",
+      "description": "Create a Spline (fit points, degree 3)",
+      "required_params": [
+        "points"
+      ]
+    },
+    {
+      "name": "create_text",
+      "description": "Create single-line text (DBText)",
+      "required_params": [
+        "text",
+        "position"
+      ]
+    },
+    {
+      "name": "delete_group",
+      "description": "Delete a named group",
+      "required_params": [
+        "name"
+      ]
+    },
+    {
+      "name": "extract_device_list",
+      "description": "Extract device list from layout (EPLAN-style device tags)",
+      "required_params": [
+        "block_name",
+        "frame_filter"
+      ]
+    },
+    {
+      "name": "get_doc_info",
+      "description": "Get active document metadata (name, path, entity count)"
+    },
+    {
+      "name": "get_entity",
+      "description": "Get single entity detail by handle",
+      "required_params": [
+        "handle"
+      ]
+    },
+    {
+      "name": "health",
+      "description": "Health check — verify bridge connectivity, active document, and queue state"
+    },
+    {
+      "name": "highlight_entities",
+      "description": "Highlight entities (implied selection)",
+      "required_params": [
+        "handles"
+      ]
+    },
+    {
+      "name": "insert_block",
+      "description": "Insert block reference at position",
+      "required_params": [
+        "name",
+        "position"
+      ]
+    },
+    {
+      "name": "intersect_with",
+      "description": "Find intersections between two entities",
+      "required_params": [
+        "handle",
+        "target"
+      ]
+    },
+    {
+      "name": "list_blocks",
+      "description": "List block table definitions"
+    },
+    {
+      "name": "list_layers",
+      "description": "List all layers with color/frozen state"
+    },
+    {
+      "name": "list_layouts",
+      "description": "List layouts (paper space tabs)"
+    },
+    {
+      "name": "list_text_styles",
+      "description": "List text styles"
+    },
+    {
+      "name": "measure_distance",
+      "description": "Measure distance between two entity centers",
+      "required_params": [
+        "p1",
+        "p2"
+      ]
+    },
+    {
+      "name": "modify_entity",
+      "description": "Modify entity properties (layer/color)",
+      "required_params": [
+        "handle"
+      ]
+    },
+    {
+      "name": "point_in_poly",
+      "description": "Point-in-polygon test against a polyline",
+      "required_params": [
+        "point",
+        "polygon"
+      ]
+    },
+    {
+      "name": "query_entities",
+      "description": "Query entities by filters (layer/type/bounds/text) — returns handles+attributes",
+      "required_params": [
+        "entity_type",
+        "layer",
+        "color_index",
+        "limit"
+      ]
+    },
+    {
+      "name": "read_dwg_offline",
+      "description": "Read DWG file offline (no active session) — layer/entity summary",
+      "required_params": [
+        "path"
+      ]
+    },
+    {
+      "name": "read_xdata",
+      "description": "Read extended entity data (XData) by app name",
+      "required_params": [
+        "handle"
+      ]
+    },
+    {
+      "name": "read_xrecord",
+      "description": "Read XRecord dictionary entries",
+      "required_params": [
+        "handle"
+      ]
+    },
+    {
+      "name": "resume_batch",
+      "description": "Resume paused batch: decision = rollback | stop | skip",
+      "required_params": [
+        "batch_id",
+        "decision"
+      ]
+    },
+    {
+      "name": "search_text",
+      "description": "Search text/mtext entities by content substring",
+      "required_params": [
+        "text"
+      ]
+    },
+    {
+      "name": "select_by_filter",
+      "description": "Select entities by filter criteria",
+      "required_params": [
+        "filter"
+      ]
+    },
+    {
+      "name": "set_entity_visibility",
+      "description": "Set entity visibility on/off",
+      "required_params": [
+        "handles",
+        "visible"
+      ]
+    },
+    {
+      "name": "set_layer_props",
+      "description": "Modify layer properties (color/frozen)",
+      "required_params": [
+        "layer"
+      ]
+    },
+    {
+      "name": "write_xdata",
+      "description": "Write extended entity data (XData)",
+      "required_params": [
+        "handle",
+        "app",
+        "data"
+      ]
+    },
+    {
+      "name": "zoom_extents",
+      "description": "Zoom to drawing extents"
+    },
+    {
+      "name": "zoom_to_entity",
+      "description": "Zoom to single entity",
+      "required_params": [
+        "handle"
+      ]
+    },
+    {
+      "name": "zoom_window",
+      "description": "Zoom to window (two corners)",
+      "required_params": [
+        "p1",
+        "p2"
+      ]
+    }
+  ]
+}
