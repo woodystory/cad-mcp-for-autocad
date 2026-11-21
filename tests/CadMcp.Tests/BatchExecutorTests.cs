@@ -1,0 +1,148 @@
+using CadMcp.Bridge.Dispatch;
+using CadMcp.Bridge.Execution;
+using CadMcp.Shared.Envelope;
+using Xunit;
+
+namespace CadMcp.Tests;
+
+/// <summary>M3.1-D1 · BatchExecutor 六禁/软提示/暂停态/resume</summary>
+public class BatchExecutorTests
+{
+    private static BatchExecutor NewExec(Func<string, Dictionary<string, object>, McpResponse>? single = null)
+        => new((cmd, p) => single?.Invoke(cmd, p) ?? new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["cmd"] = cmd } });
+
+    [Fact]
+    public void Preflight_Empty_Ops_Rejected() =>
+        Assert.NotNull(NewExec().Preflight(new List<Dictionary<string, object>>()));
+
+    [Fact]
+    public void Preflight_Missing_Cmd_Rejected()
+    {
+        var ops = new List<Dictionary<string, object>> { new() };
+        Assert.NotNull(NewExec().Preflight(ops));
+    }
+
+    [Theory]
+    [InlineData("batch_execute")]
+    [InlineData("resume_batch")]
+    [InlineData("run_baked_tool")]
+    [InlineData("read_dwg_offline")]
+    [InlineData("run_lisp")]
+    [InlineData("send_code")]
+    public void Preflight_Six_Forbidden(string cmd)
+    {
+        var ops = new List<Dictionary<string, object>> { new() { ["cmd"] = cmd } };
+        var err = NewExec().Preflight(ops);
+        Assert.NotNull(err);
+        Assert.Contains("禁令", err!.Message);
+    }
+
+    [Fact]
+    public void Preflight_Legal_Ops_Pass()
+    {
+        var ops = new List<Dictionary<string, object>>
+        {
+            new() { ["cmd"] = "create_line", ["params"] = new Dictionary<string, object>() },
+        };
+        Assert.Null(NewExec().Preflight(ops));
+    }
+
+    [Fact]
+    public void Execute_All_Success_Summary()
+    {
+        var ops = new List<Dictionary<string, object>>
+        {
+            new() { ["cmd"] = "create_line", ["params"] = new Dictionary<string, object>() },
+            new() { ["cmd"] = "create_circle", ["params"] = new Dictionary<string, object>() },
+        };
+        var r = NewExec().Execute(ops);
+        Assert.True(r.Ok);
+        Assert.Equal("completed", ((Dictionary<string, object>)r.Result!)["status"]);
+        Assert.Equal(2, ((Dictionary<string, object>)r.Result!)["total"]);
+    }
+
+    [Fact]
+    public void Execute_SoftLimit_Warning_Not_Reject()
+    {
+        // 501 op 全成功——回执附 warning 不硬拒
+        var ops = new List<Dictionary<string, object>>();
+        for (var i = 0; i < 501; i++) ops.Add(new Dictionary<string, object> { ["cmd"] = "noop_test" });
+        var r = NewExec().Execute(ops);
+        Assert.True(r.Ok);
+        var result = (Dictionary<string, object>)r.Result!;
+        Assert.True(((List<string>)result["warnings"]).Count > 0, "超 500 应附 warning");
+    }
+
+    [Fact]
+    public void Execute_Hard_Fail_Pauses_With_Options()
+    {
+        var calls = 0;
+        var exec = NewExec((cmd, p) =>
+        {
+            calls++;
+            if (calls == 2) throw new InvalidOperationException("第 2 项爆炸");
+            return new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() };
+        });
+        // 用例修正（第 1 轮纪律：预计结果先于执行）——原版误用 NewExec()（无注入，全成功不会暂停）
+        var ops = new List<Dictionary<string, object>>
+        {
+            new() { ["cmd"] = "a1" }, new() { ["cmd"] = "a2" }, new() { ["cmd"] = "a3" },
+        };
+        var r = exec.Execute(ops);
+        var batch = (Dictionary<string, object>)((Dictionary<string, object>)r.Result!)["batch"];
+        Assert.Equal("paused", batch["status"]);
+        Assert.Equal(1, batch["completed"]);
+        Assert.NotNull(BatchExecutor.CurrentPaused);
+        Assert.Equal(1, BatchExecutor.CurrentPaused!.RemainingOps.Count);   // 3 项失败在 idx1 → 剩 1
+    }
+
+    [Fact]
+    public void Resume_Skip_Continues_Remaining()
+    {
+        var exec = NewExec((cmd, p) =>
+            cmd == "boom"
+                ? throw new InvalidOperationException("boom")
+                : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
+        var ops = new List<Dictionary<string, object>> { new() { ["cmd"] = "ok1" }, new() { ["cmd"] = "boom" }, new() { ["cmd"] = "ok2" } };
+        exec.Execute(ops);   // 暂停在 boom（index 1）
+        var batchId = BatchExecutor.CurrentPaused!.BatchId;
+        var r = exec.Resume(batchId, "skip");
+        Assert.True(r.Ok);
+        var result = (Dictionary<string, object>)r.Result!;
+        Assert.Equal("completed", result["status"]);   // 剩余 ok2 完成
+        Assert.Equal(0, (int)result["failed"]!);
+    }
+
+    [Fact]
+    public void Resume_Rollback_Notes_Undo()
+    {
+        var exec = NewExec();
+        var ops = new List<Dictionary<string, object>> { new() { ["cmd"] = "x" }, new() { ["cmd"] = "boom" } };
+        var bad = NewExec((cmd, p) => cmd == "boom" ? throw new InvalidOperationException("e") : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
+        bad.Execute(ops);
+        var batchId = BatchExecutor.CurrentPaused!.BatchId;
+        var r = exec.Resume(batchId, "rollback");
+        var result = (Dictionary<string, object>)r.Result!;
+        Assert.Contains("UNDO", result["note"].ToString()!);
+    }
+
+    [Fact]
+    public void Resume_Stop_Keeps_Completed()
+    {
+        var bad = NewExec((cmd, p) => cmd == "boom" ? throw new InvalidOperationException("e") : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
+        bad.Execute(new List<Dictionary<string, object>> { new() { ["cmd"] = "a" }, new() { ["cmd"] = "boom" } });
+        var batchId = BatchExecutor.CurrentPaused!.BatchId;
+        var r = bad.Resume(batchId, "stop");
+        var result = (Dictionary<string, object>)r.Result!;
+        Assert.Contains("保留已完成", result["note"].ToString()!);
+    }
+
+    [Fact]
+    public void Resume_Wrong_BatchId_Rejected()
+    {
+        var bad = NewExec((cmd, p) => cmd == "boom" ? throw new InvalidOperationException("e") : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
+        bad.Execute(new List<Dictionary<string, object>> { new() { ["cmd"] = "boom" } });
+        var r = bad.Resume("wrong-id", "skip");
+        Assert.False(r.Ok);
+    }
+}
