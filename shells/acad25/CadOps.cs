@@ -30,6 +30,7 @@ public static class CadOps
             "zoom_window" => ZoomWindow(p),
             "zoom_to_entity" => ZoomToEntity(p),
             "extract_device_list" => ExtractDeviceList(p),
+            "_target_stamp" => TargetStamp(p),
             _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M3.1）"),
         };
     }
@@ -466,6 +467,24 @@ private static object ListTextStyles(Dictionary<string, object> p)
             });
         }
         return new Dictionary<string, object> { ["devices"] = devices, ["total"] = devices.Count };
+    }
+
+
+
+    /// <summary>D0b（§9.3-#17）—— _target 自证戳：文档名+UTC+模型空间实体计数（事务内真值）</summary>
+    private static object TargetStamp(Dictionary<string, object> p)
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+        return new Dictionary<string, object>
+        {
+            ["document_id"] = doc.Name,
+            ["captured_utc"] = DateTime.UtcNow.ToString("o"),
+            ["entity_count"] = ms.Cast<ObjectId>().Count(),
+        };
     }
 
 }

@@ -93,13 +93,27 @@ public sealed class CommandDispatcher
         catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd))
         {
             // M1.7 骨架期直通：create 族真画线——经主线程执行（acdbmgd 主线程铁律：Idle 队列 Enqueue→Wait）
+            Dictionary<string, object>? targetStamp = null;
             try
             {
                 var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>
                     _ctx.Invoker.Invoke<object>(
-                        tx => _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()),
+                        tx =>
+                        {
+                            // D0b（§9.3-#17）：_target 自证捕获——事务内（锁内）取真值
+                            targetStamp = _ctx.CadOp("_target_stamp", req.Params ?? new Dictionary<string, object>()) as Dictionary<string, object>;
+                            return _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>());
+                        },
                         _ctx.TxFactory));
-                resp = new McpResponse { Id = req.Id, Ok = true, Result = result is Dictionary<string, object> d ? d : new Dictionary<string, object> { ["raw"] = result } };
+                var dataResult = result is Dictionary<string, object> d ? d : new Dictionary<string, object> { ["raw"] = result };
+                resp = new McpResponse
+                {
+                    Id = req.Id,
+                    Ok = true,
+                    Result = targetStamp is not null
+                        ? new Dictionary<string, object> { ["_target"] = targetStamp, ["data"] = dataResult }
+                        : dataResult,
+                };
             }
             catch (Exception ex)   // 业务异常（含事务内失败——D-3 Rollback 后 rethrow）→ 错误帧回执（不断连接）
             {

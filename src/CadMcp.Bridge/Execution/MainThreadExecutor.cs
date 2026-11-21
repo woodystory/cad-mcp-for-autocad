@@ -67,7 +67,11 @@ public sealed class MainThreadExecutor
             Job? job = null;
             lock (_gate)
             {
-                if (_queue.Count == 0) return;
+                if (_queue.Count == 0)
+                {
+                    LoopLog.Write($"Drain: 队列空 inst={GetHashCode():X}");
+                    return;
+                }
                 job = _queue.Dequeue();
                 job.State = JobState.Running;      // CAS：排队→运行（此处后不可取消）
                 _current = job;
@@ -94,16 +98,24 @@ public sealed class MainThreadExecutor
         var done = new ManualResetEventSlim(false);
         T result = default!;
         Exception? error = null;
-        LoopLog.Write("ExecuteOnMainThread: 入队");
+        LoopLog.Write($"ExecuteOnMainThread: 入队 inst={GetHashCode():X} queued={QueuedCount + 1}");
         Enqueue(() =>
         {
             try { LoopLog.Write("主线程执行开始"); result = work(); LoopLog.Write("主线程执行完成"); }
             catch (Exception ex) { LoopLog.Write($"主线程执行异常: {ex}"); error = ex; }
             finally { done.Set(); }
         });
-        LoopLog.Write($"ExecuteOnMainThread: Wait 完成 error={(error is not null ? error.Message : "无")}");
-        if (!done.Wait(timeoutMs))
+        var waitOk = done.Wait(timeoutMs);
+        LoopLog.Write($"ExecuteOnMainThread: Wait 完成 error={(error is not null ? error.Message : "无")} ok={waitOk}");
+        if (!waitOk)
         {
+            // D0a 防御修复（2026-11-21）：超时的 job 标记取消（从队列移除——防"迟到执行"污染文档状态）
+            lock (_gate)
+            {
+                var stale = _queue.ToList().FirstOrDefault(j => j.Work.ToString().Contains("主线程"));
+                if (stale is not null) { stale.State = JobState.Done; _queue.Dequeue(); }
+                LoopLog.Write($"ExecuteOnMainThread: 超时 job 清理 queued={_queue.Count}");
+            }
             LoopLog.Write($"ExecuteOnMainThread: 超时 {timeoutMs}ms——Idle 未消费队列");
             throw new TimeoutException($"主线程执行超时（{timeoutMs}ms）——排队任务未获 Idle 调度");
         }
