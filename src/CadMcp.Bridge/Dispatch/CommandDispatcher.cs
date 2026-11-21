@@ -155,6 +155,24 @@ public sealed class CommandDispatcher
                     }
                     else
                     {
+                        if (CadOpContext.MainChannelDead && _ctx.ProxyCommand is not null)
+                        {
+                            // #1 通道选择：主线程队列已证死 → COM 代理删除式回退（逐 handle 一次代理调用）
+                            var erased = new List<string>();
+                            var failed = new List<string>();
+                            foreach (var h in paused.CompletedHandles)
+                            {
+                                try
+                                {
+                                    _ctx.ProxyCommand("erase_entity", System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["handle"] = h }));
+                                    erased.Add(h);
+                                }
+                                catch (Exception ex2) { failed.Add($"{h}:{ex2.Message}"); }
+                            }
+                            resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = erased.Count, ["failed_erase"] = failed, ["note"] = $"删除式回退完成（COM 代理通道）——已擦除 {erased.Count}/{paused.CompletedHandles.Count} 项", ["verify_hint"] = "query_entities 核对" } };
+                        }
+                        else
+                        {
                         var txn = paused.SharedTxn;   // object（壳层 Transaction——Bridge 不引 CAD）
                         // M3.2 自查修复（①线程纪律）：resume 的 tx 操作必须主线程调（acdbmgd 铁律）——ExecuteOnMainThread 包裹
                         var mainResp = _ctx.Executor.ExecuteOnMainThread<object>(() =>
@@ -193,6 +211,7 @@ public sealed class CommandDispatcher
                         paused.SharedTxnPending = false;
                         Execution.BatchExecutor.ResolvePaused(batchId);
                         resp = new McpResponse { Id = req.Id, Ok = true, Result = mainResp as Dictionary<string, object> ?? new Dictionary<string, object> { ["raw"] = mainResp } };
+                        }   // else（通道选择）闭合
                     }
                 }
             }
