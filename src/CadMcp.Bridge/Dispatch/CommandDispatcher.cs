@@ -136,6 +136,7 @@ public sealed class CommandDispatcher
                             if (result.Result is Dictionary<string, object> rr && rr.TryGetValue("batch", out var bObj) && bObj is Dictionary<string, object> bb && bb.TryGetValue("status", out var st) && st.ToString() == "paused")
                             {
                                 var bid = bb["batch_id"].ToString()!;
+                                bb["completed_handles"] = Execution.BatchExecutor.CurrentPausedById(bid)?.CompletedHandles ?? new List<string>();
                                 var cur = Execution.BatchExecutor.CurrentPausedById(bid);
                                 if (cur is not null) cur.SharedTxn = tx;
                             }
@@ -161,8 +162,27 @@ public sealed class CommandDispatcher
                             switch (decision)
                             {
                                 case "rollback":
-                                    txn?.GetType().GetMethod("Abort")?.Invoke(txn, null);   // §6.2 回退=Abort 全撤零痕迹
-                                    return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["note"] = $"已 Abort——前 {paused.CompletedCount} 项零痕迹全撤（图回初始指纹）；剩余 {paused.RemainingOps.Count} 项丢弃", ["undo_hint"] = "事务级回滚——不占 UNDO 栈" };
+                                    // 回退 v2 删除式：主线程+独立事务逐个 erase（收单线程无事务上下文——线程纪律修复）
+                                    var eraseResult = _ctx.Executor.ExecuteOnMainThread<object>(() =>
+                                    {
+                                        var erased = new List<string>();
+                                        var failed = new List<string>();
+                                        foreach (var h in paused.CompletedHandles)
+                                        {
+                                            try
+                                            {
+                                                // 每个 erase 独立小事务（逐个提交——部分失败不影响已完成部分）
+                                                var rr = _ctx.Invoker.Invoke<object>(
+                                                    tx => _ctx.CadOp("erase_entity", new Dictionary<string, object> { ["handle"] = h }),
+                                                    _ctx.TxFactory);
+                                                erased.Add(h);
+                                            }
+                                            catch (Exception ex2) { failed.Add($"{h}:{ex2.Message}"); }
+                                        }
+                                        return new Dictionary<string, object> { ["erased"] = erased, ["failed_erase"] = failed };
+                                    }, 60000);
+                                    var erDict = (Dictionary<string, object>)eraseResult;
+                                    return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = ((List<string>)erDict["erased"]).Count, ["failed_erase"] = erDict["failed_erase"], ["note"] = $"删除式回退完成——已擦除本批 {((List<string>)erDict["erased"]).Count}/{paused.CompletedHandles.Count} 项产物（handle 精确·独立事务）", ["verify_hint"] = "query_entities 核对（产物 handle 应全部消失）" };
                                 case "stop":
                                     txn?.GetType().GetMethod("Commit")?.Invoke(txn, null);   // 停止=已成功项保留
                                     return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["note"] = $"已 Commit——保留已完成 {paused.CompletedCount} 项；剩余 {paused.RemainingOps.Count} 项丢弃" };

@@ -95,6 +95,9 @@ public sealed class MainThreadExecutor
     }
 
 
+    /// <summary>M3.2 路径 B：kick 回调（Idle 停发时踢醒主线程——壳注入 COM SendCommand）</summary>
+    public static Action? IdleKick { get; set; }
+
     /// <summary>M1.7 实测补——同步主线程执行（收单线程调用：Enqueue→Idle 主线程跑→Wait→结果）——acdbmgd 主线程铁律</summary>
     public T ExecuteOnMainThread<T>(Func<T> work, int timeoutMs = 30000)
     {
@@ -108,7 +111,18 @@ public sealed class MainThreadExecutor
             catch (Exception ex) { LoopLog.Write($"主线程执行异常: {ex}"); error = ex; }
             finally { done.Set(); }
         });
+        var kicked = false;
+        var kickTimer = new System.Threading.Timer(_ =>
+        {
+            if (!kicked && !done.IsSet && IdleKick is not null)
+            {
+                kicked = true;
+                LoopLog.Write("ExecuteOnMainThread: 5s 未消费——kick 踢醒主线程");
+                try { IdleKick(); } catch (Exception ex) { LoopLog.Write($"kick 异常: {ex.Message}"); }
+            }
+        }, null, 5000, System.Threading.Timeout.Infinite);
         var waitOk = done.Wait(timeoutMs);
+        kickTimer.Dispose();
         LoopLog.Write($"ExecuteOnMainThread: Wait 完成 error={(error is not null ? error.Message : "无")} ok={waitOk}");
         if (!waitOk)
         {

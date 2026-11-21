@@ -28,6 +28,7 @@ public sealed class BatchExecutor
         public required Dictionary<string, object> FailedItem { get; init; }
         public required int CompletedCount { get; init; }
         public bool SharedTxnPending { get; set; }         // 共享事务是否仍保持打开（§6.2）
+        public List<string> CompletedHandles { get; set; } = new();   // 回退 v2：已完成项 handle 快照（删除式回退用）
         public string? DocumentId { get; set; }            // 暂停时图指纹（resume 防切图校验）
         public object? SharedTxn { get; set; }             // §6.2 事务保持打开——薄桥内存持事务对象（回退=Abort）
         public DateTime PausedUtc { get; init; } = DateTime.UtcNow;
@@ -35,6 +36,7 @@ public sealed class BatchExecutor
 
     /// <summary>暂停态按 batch_id 字典存储（并行/多连接安全——2026-11-21 自查⑤修复）</summary>
     private static readonly Dictionary<string, PausedBatch> _paused = new();
+    private static readonly List<string> _currentHandles = new();   // 当前批已完成项 handle（回退 v2）
     public static PausedBatch? CurrentPaused => _paused.Values.FirstOrDefault();
     public static PausedBatch? CurrentPausedById(string batchId) => _paused.TryGetValue(batchId, out var pb) ? pb : null;
     public static void ResolvePaused(string batchId) => _paused.Remove(batchId);
@@ -98,14 +100,16 @@ public sealed class BatchExecutor
             {
                 // 逐项在共享事务内执行 + 改后关键值快照（handle/成败/改后摘要）
                 var r = execOpInTxn(cmd, p);
+                var snap = r.TryGetValue("handle", out var h) ? h?.ToString() ?? "" : "";
                 results.Add(new Dictionary<string, object>
                 {
                     ["index"] = i,
                     ["cmd"] = cmd,
                     ["status"] = "ok",
                     ["result"] = r,
-                    ["snapshot"] = r.TryGetValue("handle", out var h) ? h : "",
+                    ["snapshot"] = snap,
                 });
+                if (!string.IsNullOrEmpty(snap)) _currentHandles.Add(snap);
             }
             catch (Exception ex)
             {
@@ -116,8 +120,10 @@ public sealed class BatchExecutor
                     FailedItem = new Dictionary<string, object> { ["index"] = i, ["cmd"] = cmd, ["params"] = p, ["error"] = ex.Message },
                     CompletedCount = i,
                     SharedTxnPending = true,
+                    CompletedHandles = new List<string>(_currentHandles),
                 };
                 _paused[pb.BatchId] = pb;
+                _currentHandles.Clear();
                 var pauseResult = new Dictionary<string, object>
                 {
                     ["batch_id"] = pb.BatchId,
@@ -145,6 +151,7 @@ public sealed class BatchExecutor
             }
         }
 
+        _currentHandles.Clear();   // 批量完成清快照
         // ⑬ 回执汇总（含 _target 捕获回调）
         var okCount = results.Count(r => r["status"].ToString() == "ok");
         object targetVal;

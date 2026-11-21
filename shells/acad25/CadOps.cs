@@ -32,6 +32,7 @@ public static class CadOps
             "zoom_to_entity" => ZoomToEntity(p),
             "extract_device_list" => ExtractDeviceList(p),
             "_target_stamp" => TargetStamp(p),
+
             "create_circle" => CreateCircle(p),
             "create_arc" => CreateArc(p),
             "create_polyline" => CreatePolyline(p),
@@ -45,6 +46,7 @@ public static class CadOps
             "block_intersect" => BlockIntersect(p),
             "set_layer_props" => SetLayerProps(p),
             "modify_entity" => ModifyEntity(p),
+            "erase_entity" => EraseEntity(p),
             "write_xdata" => WriteXData(p),
             "add_group" => AddGroup(p),
             "delete_group" => DeleteGroup(p),
@@ -875,6 +877,38 @@ private static object ListTextStyles(Dictionary<string, object> p)
                 inside = !inside;
         }
         return new Dictionary<string, object> { ["point"] = new Dictionary<string, object> { ["x"] = x, ["y"] = y }, ["inside"] = inside };
+    }
+
+
+
+    /// <summary>回退 v2（UNDO Mark/Back 机制）——Mark：批量前栈上打标记（主线程调用）</summary>
+    private static object UndoMark()
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        doc.SendStringToExecute("UNDO Mark ", true, true, false);
+        return new Dictionary<string, object> { ["mark"] = "queued" };
+    }
+
+    /// <summary>回退 v2——Back：一次命令精确撤回 Mark 处</summary>
+    private static object UndoBack()
+    {
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        doc.SendStringToExecute("UNDO Back ", true, true, false);
+        return new Dictionary<string, object> { ["back"] = "queued" };
+    }
+
+
+
+    /// <summary>回退 v2——删除式回退原子件：按 handle 精确擦除（主线程事务内）</summary>
+    private static object EraseEntity(Dictionary<string, object> p)
+    {
+        var hV = p["handle"];
+        var handle = hV is System.Text.Json.JsonElement je ? je.GetString()! : hV?.ToString() ?? throw new ArgumentException("缺 handle");
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var ent = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+        ent.UpgradeOpen();
+        ent.Erase();
+        return new Dictionary<string, object> { ["handle"] = handle, ["erased"] = true };
     }
 
 }

@@ -18,6 +18,12 @@ public class App : IExtensionApplication
     {
         _app.Initialize(Token, idleScheduler: _idle);          // 六步：Executor 用真 Idle 重建
         _app.Invoker.SetIdleReattach(_idle.Reattach);          // #16 修复：事务边界后重挂 Idle
+        // M3.2 路径 B：Idle 停发踢醒——COM SendCommand 跨线程可调
+        CadMcp.Bridge.Execution.MainThreadExecutor.IdleKick = () =>
+        {
+            var doc = Autodesk.AutoCAD.ApplicationServices.Core.Application.DocumentManager.MdiActiveDocument;
+            doc?.SendStringToExecute(" ", true, true, false);   // 空命令踢醒主线程命令循环
+        };
         var ctx = new CadMcp.Bridge.Dispatch.CadOpContext       // Initialize 后取新 Executor 引用
         {
             Executor = _app.Executor,
