@@ -171,6 +171,34 @@ public sealed class CommandDispatcher
                             }
                             resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = erased.Count, ["failed_erase"] = failed, ["note"] = $"删除式回退完成（COM 代理通道）——已擦除 {erased.Count}/{paused.CompletedHandles.Count} 项", ["verify_hint"] = "query_entities 核对" } };
                         }
+                        else if (decision == "skip" && _ctx.ProxyCommand is not null)
+                        {
+                            // #4 ③跳过语义（COM 代理版）：失败项跳过——剩余项逐个走代理执行（含 _target 捕获）
+                            var done = new List<Dictionary<string, object>>();
+                            var failList = new List<Dictionary<string, object>>();
+                            foreach (var op in paused.RemainingOps)
+                            {
+                                var cmd2 = op.TryGetValue("cmd", out var cc) ? cc?.ToString() ?? "" : "";
+                                var p2 = op.TryGetValue("params", out var pp) && pp is System.Text.Json.JsonElement je2
+                                    ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(je2.GetRawText()) ?? new Dictionary<string, object>()
+                                    : op.TryGetValue("params", out var p3) && p3 is Dictionary<string, object> pd ? pd : new Dictionary<string, object>();
+                                try
+                                {
+                                    var pJson = System.Text.Json.JsonSerializer.Serialize(p2);
+                                    var respJson = _ctx.ProxyCommand(cmd2, pJson);
+                                    var d2 = System.Text.Json.JsonDocument.Parse(respJson);
+                                    var rr2 = new Dictionary<string, object>();
+                                    foreach (var prop in d2.RootElement.EnumerateObject()) rr2[prop.Name] = prop.Value.Clone();
+                                    done.Add(new Dictionary<string, object> { ["cmd"] = cmd2, ["status"] = "ok", ["result"] = rr2 });
+                                }
+                                catch (Exception ex3)
+                                {
+                                    failList.Add(new Dictionary<string, object> { ["cmd"] = cmd2, ["status"] = "failed", ["error"] = ex3.Message });
+                                }
+                            }
+                            Execution.BatchExecutor.ResolvePaused(batchId);
+                            resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "skip", ["completed"] = done.Count, ["failed"] = failList.Count, ["results"] = done, ["failures"] = failList, ["note"] = $"跳过失败项——剩余 {done.Count + failList.Count} 项已逐个经 COM 代理执行完成" } };
+                        }
                         else
                         {
                         var txn = paused.SharedTxn;   // object（壳层 Transaction——Bridge 不引 CAD）
