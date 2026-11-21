@@ -11,7 +11,7 @@ public class BatchExecutorTests
 {
     private static BatchExecutor NewExec(Func<string, Dictionary<string, object>, McpResponse>? single = null)
     {
-        var exec = new BatchExecutor((cmd, p) => single?.Invoke(cmd, p) ?? new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["cmd"] = cmd } });
+        var exec = new BatchExecutor((cmd, p) => single?.Invoke(cmd, p).Result as Dictionary<string, object> ?? new Dictionary<string, object> { ["cmd"] = cmd });
         exec.SetSkipRunner(remaining => exec.Execute(remaining, (cmd, p) => exec.RunSinglePublic(cmd, p), () => new Dictionary<string, object>()));   // 闭包捕获 exec（已赋值）
         return exec;
     }

@@ -29,28 +29,27 @@ public sealed class BatchExecutor
         public required int CompletedCount { get; init; }
         public bool SharedTxnPending { get; set; }         // 共享事务是否仍保持打开（§6.2）
         public string? DocumentId { get; set; }            // 暂停时图指纹（resume 防切图校验）
+        public object? SharedTxn { get; set; }             // §6.2 事务保持打开——薄桥内存持事务对象（回退=Abort）
         public DateTime PausedUtc { get; init; } = DateTime.UtcNow;
     }
 
     /// <summary>暂停态按 batch_id 字典存储（并行/多连接安全——2026-11-21 自查⑤修复）</summary>
     private static readonly Dictionary<string, PausedBatch> _paused = new();
     public static PausedBatch? CurrentPaused => _paused.Values.FirstOrDefault();
+    public static PausedBatch? CurrentPausedById(string batchId) => _paused.TryGetValue(batchId, out var pb) ? pb : null;
+    public static void ResolvePaused(string batchId) => _paused.Remove(batchId);
 
-    private readonly Func<string, Dictionary<string, object>, McpResponse> _dispatchSingle;   // 逐项走完整派发链
+    private readonly Func<string, Dictionary<string, object>, Dictionary<string, object>> _dispatchSingle;   // 逐项走完整派发链
     private Func<List<Dictionary<string, object>>, McpResponse>? _skipRunner;                 // skip 续跑回调（编排层注入——含共享事务上下文）
 
-    public BatchExecutor(Func<string, Dictionary<string, object>, McpResponse> dispatchSingle)
+    public BatchExecutor(Func<string, Dictionary<string, object>, Dictionary<string, object>> dispatchSingle)
         => _dispatchSingle = dispatchSingle;
 
     /// <summary>编排层注入 skip 续跑回调（含共享事务上下文+新 captureTarget）</summary>
     public void SetSkipRunner(Func<List<Dictionary<string, object>>, McpResponse> runner) => _skipRunner = runner;
 
     /// <summary>测试/编排层：单命令执行入口（转发 dispatchSingle）——共享事务内的单步</summary>
-    public Dictionary<string, object> RunSinglePublic(string cmd, Dictionary<string, object> p)
-    {
-        var r = _dispatchSingle(cmd, p);
-        return (r.Result as Dictionary<string, object>) ?? new Dictionary<string, object> { ["cmd"] = cmd };
-    }
+    public Dictionary<string, object> RunSinglePublic(string cmd, Dictionary<string, object> p) => _dispatchSingle(cmd, p);
 
     /// <summary>⑪ 六禁 preflight——返回 null=通过；非 null=整批拒绝错误</summary>
     public McpError? Preflight(List<Dictionary<string, object>> ops)

@@ -43,7 +43,10 @@ public class ToolCommandMapTests
             .ToHashSet();
         var registryCmds = ToolCommandRegistry.All.Values.ToHashSet();
         var missingInRegistry = bridgeNames.Except(registryCmds).ToList();
-        Assert.True(missingInRegistry.Count == 0, $"Bridge 有而注册表缺: {string.Join(",", missingInRegistry)}");
+        // batch_execute/resume_batch 为编排命令（薄桥分流用）——不在 LLM 工具注册表——从缺失列表剔除
+        var orchestration = new[] { "batch_execute", "resume_batch" };
+        var realMissing = missingInRegistry.Except(orchestration).ToList();
+        Assert.True(realMissing.Count == 0, $"Bridge 有而注册表缺: {string.Join(",", realMissing)}");
         var missingInBridge = registryCmds.Except(bridgeNames).ToList();
         Assert.True(missingInBridge.Count == 0, $"注册表有而 Bridge 缺: {string.Join(",", missingInBridge)}");
         // send_code 不入注册表（工具不可见——双闸④ SendCodePolicy 恒拒；SDP 方法表 42 条不含 send_code）

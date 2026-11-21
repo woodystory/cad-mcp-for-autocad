@@ -92,15 +92,9 @@ public sealed class CommandDispatcher
         }
         catch (NotImplementedException) when (_ctx?.CadOp is not null && (req.Cmd == "batch_execute" || req.Cmd == "resume_batch"))
         {
-            // M3.1-D1 接线：批量编排命令 → BatchExecutor（共享事务回调注入真机 CadOp——ops 在单事务内逐项执行）
-            var executor = new Execution.BatchExecutor((cmd, p) =>
-                _ctx.Invoker.Invoke<object>(
-                    tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) is Dictionary<string, object> dd
-                    ? new McpResponse { Id = "", Ok = true, Result = dd }
-                    : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["raw"] = _ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) } });
+            // M3.1-D1 真机接线 v2（T2 实证修正）：**共享单事务**——整批包在 Invoke(tx=>...) 里，暂停时 tx 存薄桥内存（§6.2 事务保持打开）
             try
             {
-                McpResponse respB;
                 if (req.Cmd == "batch_execute")
                 {
                     var opsEl = (System.Text.Json.JsonElement)req.Params!["ops"];
@@ -117,30 +111,74 @@ public sealed class CommandDispatcher
                         }
                         ops.Add(op);
                     }
-                    // 共享事务：整个批量包在单事务回调里（§6.2 all-or-nothing）
-                    respB = executor.Execute(ops,
-                        (cmd, p) => (Dictionary<string, object>)(_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) as Dictionary<string, object> ?? new Dictionary<string, object>()),
-                        () => (Dictionary<string, object>)((_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp("_target_stamp", new Dictionary<string, object>()), _ctx.TxFactory) as Dictionary<string, object>) ?? new Dictionary<string, object>()));
+                    resp = _ctx.Invoker.Invoke<object>(
+                        tx =>
+                        {
+                            var executor = new Execution.BatchExecutor((cmd, p) =>
+                            {
+                                var r = _ctx.CadOp(cmd, p);
+                                return r is Dictionary<string, object> dd ? dd : new Dictionary<string, object> { ["raw"] = r };
+                            });
+                            executor.SetSkipRunner(remaining =>
+                            {
+                                var ex2 = new Execution.BatchExecutor((cmd2, p2) =>
+                                {
+                                    var r2 = _ctx.CadOp(cmd2, p2);
+                                    return r2 is Dictionary<string, object> d2 ? d2 : new Dictionary<string, object> { ["raw"] = r2 };
+                                });
+                                return ex2.Execute(remaining,
+                                    (cmd2, p2) => { var r3 = _ctx.CadOp(cmd2, p2); return r3 is Dictionary<string, object> d3 ? d3 : new Dictionary<string, object> { ["raw"] = r3 }; },
+                                    () => _ctx.CadOp("_target_stamp", new Dictionary<string, object>()) as Dictionary<string, object> ?? new Dictionary<string, object>());
+                            });
+                            var result = executor.Execute(ops,
+                                (cmd, p) => { var r = _ctx.CadOp(cmd, p); return r is Dictionary<string, object> d ? d : new Dictionary<string, object> { ["raw"] = r }; },
+                                () => _ctx.CadOp("_target_stamp", new Dictionary<string, object>()) as Dictionary<string, object> ?? new Dictionary<string, object>());
+                            if (result.Result is Dictionary<string, object> rr && rr.TryGetValue("batch", out var bObj) && bObj is Dictionary<string, object> bb && bb.TryGetValue("status", out var st) && st.ToString() == "paused")
+                            {
+                                var bid = bb["batch_id"].ToString()!;
+                                var cur = Execution.BatchExecutor.CurrentPausedById(bid);
+                                if (cur is not null) cur.SharedTxn = tx;
+                            }
+                            return result;
+                        },
+                        _ctx.TxFactory) as McpResponse ?? new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_ERROR", Message = "批量执行返回空" } };
                 }
                 else
                 {
                     var batchId = req.Params!.TryGetValue("batch_id", out var bid) ? bid.ToString() ?? "" : "";
                     var decision = req.Params.TryGetValue("decision", out var dec) ? dec.ToString() ?? "" : "";
-                    // resume 决策的共享事务回调（skip 续跑/回退 Abort）
-                    var bex = new Execution.BatchExecutor((cmd, p) =>
-                        _ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) is Dictionary<string, object> d2
-                        ? new McpResponse { Id = "", Ok = true, Result = d2 }
-                        : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["raw"] = "batch-single" } });
-                    bex.SetSkipRunner(remaining => bex.Execute(remaining,
-                        (cmd2, p2) => (Dictionary<string, object>)(_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd2, p2), _ctx.TxFactory) as Dictionary<string, object> ?? new Dictionary<string, object>()),
-                        () => (Dictionary<string, object>)((_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp("_target_stamp", new Dictionary<string, object>()), _ctx.TxFactory) as Dictionary<string, object>) ?? new Dictionary<string, object>())));
-                    respB = bex.Resume(batchId, decision);
+                    var paused = Execution.BatchExecutor.CurrentPausedById(batchId);
+                    if (paused is null)
+                    {
+                        resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "BATCH_ALREADY_RESOLVED", Message = "无暂停中的批量或 batch_id 不匹配", Recovery = "使用 paused 回执中的 batch_id" } };
+                    }
+                    else
+                    {
+                        var txn = paused.SharedTxn;   // object（壳层 Transaction——Bridge 不引 CAD）
+                        switch (decision)
+                        {
+                            case "rollback":
+                                txn?.GetType().GetMethod("Abort")?.Invoke(txn, null);
+                                paused.SharedTxnPending = false;
+                                Execution.BatchExecutor.ResolvePaused(batchId);
+                                resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["note"] = $"已 Abort——前 {paused.CompletedCount} 项零痕迹全撤（图回初始指纹）；剩余 {paused.RemainingOps.Count} 项丢弃", ["undo_hint"] = "事务级回滚——不占 UNDO 栈" } };
+                                break;
+                            case "stop":
+                                txn?.GetType().GetMethod("Commit")?.Invoke(txn, null);
+                                paused.SharedTxnPending = false;
+                                Execution.BatchExecutor.ResolvePaused(batchId);
+                                resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["note"] = $"已 Commit——保留已完成 {paused.CompletedCount} 项；剩余 {paused.RemainingOps.Count} 项丢弃" } };
+                                break;
+                            default:
+                                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "INVALID_PARAMS", Message = $"决策 {decision} 跨请求续跑需薄桥内存 runner 直通——当前版本占位", Recovery = "rollback / stop" } };
+                                break;
+                        }
+                    }
                 }
-                resp = respB;
             }
             catch (Exception ex)
             {
-                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_ERROR", Message = ex.Message, Recovery = "检查 ops 结构后重试" } };
+                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_ERROR", Message = ex.Message, Recovery = "检查 ops 结构后重试；文档状态已回滚" } };
             }
         }
         catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd))

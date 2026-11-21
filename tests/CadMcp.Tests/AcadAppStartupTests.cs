@@ -15,15 +15,16 @@ public class AcadAppStartupTests
         Assert.StartsWith("step1", app.Steps[0]);
         Assert.StartsWith("step2", app.Steps[1]);
         Assert.StartsWith("step3", app.Steps[2]);
-        Assert.StartsWith("step4-commands:42", app.Steps[3]);   // 42 命令反射
+        Assert.StartsWith("step4-commands:43", app.Steps[3]);   // 42 命令反射
         Assert.StartsWith("step5", app.Steps[4]);
         Assert.StartsWith("step6", app.Steps[5]);
     }
 
     [Fact]
-    public void BuildCommandTable_Finds_42_Commands()
+    public void BuildCommandTable_Finds_43_Commands()
     {
+        // 42 池 + batch_execute 编排命令占位（M3.1-D1——薄桥校验/分流用，非 LLM 工具池新增成员）
         var app = new AcadApp();
-        Assert.Equal(42, app.BuildCommandTable());
+        Assert.Equal(43, app.BuildCommandTable());
     }
 }
