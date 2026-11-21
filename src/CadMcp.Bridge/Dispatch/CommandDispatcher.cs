@@ -207,13 +207,17 @@ public sealed class CommandDispatcher
                                 default:
                                     throw new InvalidOperationException($"决策 {decision} 跨请求续跑需薄桥内存 runner 直通——当前版本占位");
                             }
-                        }, 30000);
-                        paused.SharedTxnPending = false;
-                        Execution.BatchExecutor.ResolvePaused(batchId);
+                        }, 8000);   // 快速失败（8s）——超时标记死→LLM 重发走代理
+                        // 超时时 paused 保留（重发走代理需要）——正常完成才清
                         resp = new McpResponse { Id = req.Id, Ok = true, Result = mainResp as Dictionary<string, object> ?? new Dictionary<string, object> { ["raw"] = mainResp } };
                         }   // else（通道选择）闭合
                     }
                 }
+            }
+            catch (TimeoutException)
+            {
+                CadOpContext.MainChannelDead = true;   // resume 超时也标记——LLM 重发走代理
+                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_TIMEOUT", Message = "主线程队列超时（已切换 COM 代理通道）", Recovery = "重发本 resume_batch——下一帧起走代理通道" } };
             }
             catch (Exception ex)
             {
