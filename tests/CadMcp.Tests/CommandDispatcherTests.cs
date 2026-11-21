@@ -74,6 +74,7 @@ public class CommandDispatcherTests
         var d = NewDispatcher();
         // create_line 缺 p2（schema 必填）——INVALID_PARAMS + 原因含 p2
         var frame = """{"id":"r5","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0}}}""";
+        frame = frame.Replace("__PID__", Environment.ProcessId.ToString());
         var resp = d.Dispatch(frame);
         Assert.Equal("INVALID_PARAMS", resp.Error!.Code);
         Assert.Contains("p2", resp.Error.Message);
@@ -83,7 +84,8 @@ public class CommandDispatcherTests
     public void Gate4_Valid_Params_Pass_Gates()
     {
         var d = NewDispatcher();
-        var frame = """{"id":"r6","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}},"target":{"protocol":1,"pid":1,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
+        var frame = """{"id":"r6","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}},"target":{"protocol":1,"pid":__PID__,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
+        frame = frame.Replace("__PID__", Environment.ProcessId.ToString());
         var resp = d.Dispatch(frame);
         // 四闸全过 → 分流到 Handler（NotImpl 占位错误——证明路由到了 Handler）
         Assert.Contains("未实现", resp.Error?.Message ?? "");
@@ -105,6 +107,7 @@ public class CommandDispatcherTests
         var d = NewDispatcher();
         // create_line 四闸过但无 target → TARGET_UNCONFIRMED（锁外 preflight 拒）
         var frame = """{"id":"r7","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}}}""";
+        frame = frame.Replace("__PID__", Environment.ProcessId.ToString());
         var resp = d.Dispatch(frame);
         Assert.Equal("TARGET_UNCONFIRMED", resp.Error!.Code);
     }
@@ -115,6 +118,7 @@ public class CommandDispatcherTests
         var d = NewDispatcher();
         // 读命令（health）不带 target 合法
         var frame = """{"id":"r8","cmd":"health","auth_token":"tok-correct"}""";
+        frame = frame.Replace("__PID__", Environment.ProcessId.ToString());
         var resp = d.Dispatch(frame);
         // 进 Handler → NotImpl 占位（证明 preflight 未拦读命令）
         Assert.Contains("未实现", resp.Error?.Message ?? "");

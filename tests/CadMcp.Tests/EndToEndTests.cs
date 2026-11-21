@@ -73,7 +73,8 @@ public class EndToEndTests
         // 注意：当前 Handler.Execute 仍是 NotImpl——端到端需 Handler 感知 ctx
         // M1.5-3 的最小端到端 = Dispatcher 层已就绪，create_line 真画线待 M2.3 Handler 实现
         // 此处验证：帧进→九步全过→（NotImpl 占位）——真实画线断言 M2.3 后补
-        var frame = """{"id":"e2e-1","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":100,"y":50}},"target":{"protocol":1,"pid":1,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
+        var frame = """{"id":"e2e-1","cmd":"create_line","auth_token":"tok-correct","params":{"p1":{"x":0,"y":0},"p2":{"x":100,"y":50}},"target":{"protocol":1,"pid":__PID__,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
+        frame = frame.Replace("__PID__", Environment.ProcessId.ToString());
         // 直通分支走 ExecuteOnMainThread（Enqueue 等 Idle）——后台触发 Idle
         var fireTask = Task.Run(() => { Thread.Sleep(100); idle.Fire(); });
         var resp = d.Dispatch(frame);

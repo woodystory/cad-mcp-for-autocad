@@ -21,7 +21,7 @@ public class EndToEndPipelineTests
     }
 
     [Theory]
-    [InlineData("d1", """{"id":"d1","cmd":"create_line","auth_token":"__TOK__","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}},"target":{"protocol":1,"pid":1,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""", "UNKNOWN_COMMAND", "未实现")]
+    [InlineData("d1", """{"id":"d1","cmd":"create_line","auth_token":"__TOK__","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}},"target":{"protocol":1,"pid":__PID__,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""", "UNKNOWN_COMMAND", "未实现")]
     [InlineData("d2", """{"id":"d2","cmd":"health","auth_token":"bad"}""", "unauthorized", "")]
     [InlineData("d3", """{"id":"d3","cmd":"run_lisp","auth_token":"__TOK__"}""", "POLICY_LISP_DENIED", "")]
     [InlineData("d4", """{"id":"d4","cmd":"send_code","auth_token":"__TOK__"}""", "POLICY_SENDCODE_DISABLED", "")]
@@ -32,7 +32,7 @@ public class EndToEndPipelineTests
     {
         var app = NewApp();
         var tok = app.Transport.PipeName!.Replace("cad-mcp-", "");
-        frame = frame.Replace("__TOK__", tok);                  // InlineData 固定帧注入动态 token
+        frame = frame.Replace("__TOK__", tok).Replace("__PID__", Environment.ProcessId.ToString());   // 注入动态 token+pid（三轮测试修复②）
         var respFrame = app.Transport.ProcessFrame(frame);      // 帧进→处理器→响应帧出
         Assert.NotNull(respFrame);
         var resp = EnvelopeCodec.DeserializeResponse(respFrame)!;   // 反序列化后断言（避开 \uXXXX 转义）
