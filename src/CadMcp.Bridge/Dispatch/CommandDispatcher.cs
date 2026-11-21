@@ -207,6 +207,21 @@ public sealed class CommandDispatcher
             Dictionary<string, object>? targetStamp = null;
             try
             {
+                if (CadOpContext.MainChannelDead && _ctx.ProxyCommand is not null)
+                {
+                    // #1 通道选择：主线程队列已证死（超时一次）→ COM 代理通道（Idle 无关）
+                    var pJson = System.Text.Json.JsonSerializer.Serialize(req.Params ?? new Dictionary<string, object>());
+                    var respJson = _ctx.ProxyCommand(req.Cmd, pJson);
+                    var doc = System.Text.Json.JsonDocument.Parse(respJson);
+                    var resultDict = new Dictionary<string, object>();
+                    foreach (var prop in doc.RootElement.EnumerateObject())
+                        resultDict[prop.Name] = prop.Value.Clone();
+                    if (resultDict.TryGetValue("_target", out var tVal))
+                        targetStamp = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(tVal.ToString() ?? "{}");
+                    resp = new McpResponse { Id = req.Id, Ok = true, Result = resultDict.TryGetValue("data", out var dVal) && dVal is Dictionary<string, object> dD ? dD : resultDict };
+                }
+                else
+                {
                 var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>
                     _ctx.Invoker.Invoke<object>(
                         tx =>
@@ -225,6 +240,13 @@ public sealed class CommandDispatcher
                         ? new Dictionary<string, object> { ["_target"] = targetStamp, ["data"] = dataResult }
                         : dataResult,
                 };
+                }   // else（通道选择）闭合
+            }
+            catch (TimeoutException)
+            {
+                // #1 通道标记：主线程队列超时一次 → 死 → 后续帧走 COM 代理
+                CadOpContext.MainChannelDead = true;
+                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_TIMEOUT", Message = "主线程队列超时（已切换 COM 代理通道）", Recovery = "重发本命令——下一帧起走代理通道" } };
             }
             catch (Exception ex)   // 业务异常（含事务内失败——D-3 Rollback 后 rethrow）→ 错误帧回执（不断连接）
             {
