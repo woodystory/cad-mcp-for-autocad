@@ -18,6 +18,8 @@ public class App : IExtensionApplication
     {
         _app.Initialize(Token, idleScheduler: _idle);          // 六步：Executor 用真 Idle 重建
         _app.Invoker.SetIdleReattach(_idle.Reattach);          // #16 修复：事务边界后重挂 Idle
+        // #1 COM 代理：主线程创建注册（Initialize 天然主线程——COM RCW 跨线程 marshal 前提）
+        new CadOpProxy((cmd, p) => CadOps.Execute(cmd, p), _app.Invoker, new CadMcp.Bridge.Execution.AcadTransactionFactory());   // Current = this（主线程创建）
         // M3.2 路径 B：Idle 停发踢醒——COM SendCommand 跨线程可调
         CadMcp.Bridge.Execution.MainThreadExecutor.IdleKick = () =>
         {
