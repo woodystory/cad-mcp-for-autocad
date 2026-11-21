@@ -33,6 +33,14 @@ public class App : IExtensionApplication
             TxFactory = new CadMcp.Bridge.Execution.AcadTransactionFactory(),
             CadOp = (cmd, p) => CadOps.Execute(cmd, p),
         };
+        ctx = new CadMcp.Bridge.Dispatch.CadOpContext   // #1 代理回调注入（重建 ctx——CadOpContext 非 record 无 with）
+        {
+            Executor = ctx.Executor,
+            Invoker = ctx.Invoker,
+            TxFactory = ctx.TxFactory,
+            CadOp = ctx.CadOp,
+            ProxyCommand = (cmd, pJson) => CadOpProxy.Current!.ExecuteCommand(cmd, pJson),
+        };
         _app.AttachCadContext(ctx);                            // 六步后补挂 Dispatcher ctx
     }
 
