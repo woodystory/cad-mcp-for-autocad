@@ -170,6 +170,7 @@ public sealed class CommandDispatcher
                                 catch (Exception ex2) { failed.Add($"{h}:{ex2.Message}"); }
                             }
                             resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = erased.Count, ["failed_erase"] = failed, ["note"] = $"删除式回退完成（COM 代理通道）——已擦除 {erased.Count}/{paused.CompletedHandles.Count} 项", ["verify_hint"] = "query_entities 核对" } };
+                            Execution.BatchExecutor.ResolvePaused(batchId);   // B2.3 自查修复：代理回退后清态（幂等保证——重复 rollback 走 BATCH_ALREADY_RESOLVED）
                         }
                         else if (decision == "skip" && _ctx.ProxyCommand is not null)
                         {
