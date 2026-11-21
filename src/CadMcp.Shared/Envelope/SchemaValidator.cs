@@ -131,6 +131,7 @@ public static class ParamSchemas
         ["create_dwg"] = new() { Required = new() { ["path"] = "string" } },
         ["create_dwg2"] = new() { Required = new() { ["path"] = "string", ["template"] = "string" } },
         ["set_entity_visibility"] = new() { Required = new() { ["handles"] = "array", ["visible"] = "boolean" } },
+        ["batch_execute"] = new() { Required = new() { ["ops"] = "array" } },
         ["resume_batch"] = new() { Required = new() { ["batch_id"] = "string", ["decision"] = "string" } },   // rollback|stop|skip
     };
 }

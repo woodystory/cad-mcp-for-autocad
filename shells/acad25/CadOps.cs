@@ -524,8 +524,11 @@ private static object ListTextStyles(Dictionary<string, object> p)
 
     private static string AppendEntity(Transaction tr, Entity ent)
     {
-        var db = ((BlockTableRecord)tr.GetObject(((BlockTable)tr.GetObject(ent.Database.BlockTableId, OpenMode.ForRead))[BlockTableRecord.ModelSpace], OpenMode.ForRead));
-        var id = db.AppendEntity(ent);
+        var doc = Application.DocumentManager.MdiActiveDocument!;
+        var db = doc.Database;
+        var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+        var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+        var id = ms.AppendEntity(ent);
         tr.AddNewlyCreatedDBObject(ent, true);
         return ent.Handle.ToString();
     }

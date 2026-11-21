@@ -90,6 +90,59 @@ public sealed class CommandDispatcher
         {
             resp = handler.Execute(req);
         }
+        catch (NotImplementedException) when (_ctx?.CadOp is not null && (req.Cmd == "batch_execute" || req.Cmd == "resume_batch"))
+        {
+            // M3.1-D1 接线：批量编排命令 → BatchExecutor（共享事务回调注入真机 CadOp——ops 在单事务内逐项执行）
+            var executor = new Execution.BatchExecutor((cmd, p) =>
+                _ctx.Invoker.Invoke<object>(
+                    tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) is Dictionary<string, object> dd
+                    ? new McpResponse { Id = "", Ok = true, Result = dd }
+                    : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["raw"] = _ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) } });
+            try
+            {
+                McpResponse respB;
+                if (req.Cmd == "batch_execute")
+                {
+                    var opsEl = (System.Text.Json.JsonElement)req.Params!["ops"];
+                    var ops = new List<Dictionary<string, object>>();
+                    foreach (var opEl in opsEl.EnumerateArray())
+                    {
+                        var op = new Dictionary<string, object>();
+                        foreach (var prop in opEl.EnumerateObject())
+                        {
+                            if (prop.Name == "params")
+                                op["params"] = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(prop.Value.GetRawText()) ?? new Dictionary<string, object>();
+                            else
+                                op[prop.Name] = prop.Value.GetString() ?? prop.Value.GetRawText();
+                        }
+                        ops.Add(op);
+                    }
+                    // 共享事务：整个批量包在单事务回调里（§6.2 all-or-nothing）
+                    respB = executor.Execute(ops,
+                        (cmd, p) => (Dictionary<string, object>)(_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) as Dictionary<string, object> ?? new Dictionary<string, object>()),
+                        () => (Dictionary<string, object>)((_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp("_target_stamp", new Dictionary<string, object>()), _ctx.TxFactory) as Dictionary<string, object>) ?? new Dictionary<string, object>()));
+                }
+                else
+                {
+                    var batchId = req.Params!.TryGetValue("batch_id", out var bid) ? bid.ToString() ?? "" : "";
+                    var decision = req.Params.TryGetValue("decision", out var dec) ? dec.ToString() ?? "" : "";
+                    // resume 决策的共享事务回调（skip 续跑/回退 Abort）
+                    var bex = new Execution.BatchExecutor((cmd, p) =>
+                        _ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd, p), _ctx.TxFactory) is Dictionary<string, object> d2
+                        ? new McpResponse { Id = "", Ok = true, Result = d2 }
+                        : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["raw"] = "batch-single" } });
+                    bex.SetSkipRunner(remaining => bex.Execute(remaining,
+                        (cmd2, p2) => (Dictionary<string, object>)(_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp(cmd2, p2), _ctx.TxFactory) as Dictionary<string, object> ?? new Dictionary<string, object>()),
+                        () => (Dictionary<string, object>)((_ctx.Invoker.Invoke<object>(tx => _ctx.CadOp("_target_stamp", new Dictionary<string, object>()), _ctx.TxFactory) as Dictionary<string, object>) ?? new Dictionary<string, object>())));
+                    respB = bex.Resume(batchId, decision);
+                }
+                resp = respB;
+            }
+            catch (Exception ex)
+            {
+                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_ERROR", Message = ex.Message, Recovery = "检查 ops 结构后重试" } };
+            }
+        }
         catch (NotImplementedException) when (_ctx?.CadOp is not null && ParamSchemas.All.ContainsKey(req.Cmd))
         {
             // M1.7 骨架期直通：create 族真画线——经主线程执行（acdbmgd 主线程铁律：Idle 队列 Enqueue→Wait）
