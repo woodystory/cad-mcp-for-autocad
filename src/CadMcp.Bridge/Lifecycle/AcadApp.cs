@@ -22,6 +22,7 @@ public sealed class AcadApp
     public sealed class InlineIdleScheduler : IIdleScheduler
     {
         public void OnIdle(Action work) { /* 壳注入时挂 AutoCAD Application.Idle */ }
+        public void Reattach() { /* 测试占位——无真实挂接 */ }
     }
 
     public void Initialize(string token, int? fakePid = null, Dispatch.CadOpContext? cadCtx = null, Execution.IIdleScheduler? idleScheduler = null)

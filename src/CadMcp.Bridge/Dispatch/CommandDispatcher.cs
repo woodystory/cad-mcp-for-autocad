@@ -155,24 +155,24 @@ public sealed class CommandDispatcher
                     else
                     {
                         var txn = paused.SharedTxn;   // object（壳层 Transaction——Bridge 不引 CAD）
-                        switch (decision)
+                        // M3.2 自查修复（①线程纪律）：resume 的 tx 操作必须主线程调（acdbmgd 铁律）——ExecuteOnMainThread 包裹
+                        var mainResp = _ctx.Executor.ExecuteOnMainThread<object>(() =>
                         {
-                            case "rollback":
-                                txn?.GetType().GetMethod("Abort")?.Invoke(txn, null);
-                                paused.SharedTxnPending = false;
-                                Execution.BatchExecutor.ResolvePaused(batchId);
-                                resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["note"] = $"已 Abort——前 {paused.CompletedCount} 项零痕迹全撤（图回初始指纹）；剩余 {paused.RemainingOps.Count} 项丢弃", ["undo_hint"] = "事务级回滚——不占 UNDO 栈" } };
-                                break;
-                            case "stop":
-                                txn?.GetType().GetMethod("Commit")?.Invoke(txn, null);
-                                paused.SharedTxnPending = false;
-                                Execution.BatchExecutor.ResolvePaused(batchId);
-                                resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["note"] = $"已 Commit——保留已完成 {paused.CompletedCount} 项；剩余 {paused.RemainingOps.Count} 项丢弃" } };
-                                break;
-                            default:
-                                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "INVALID_PARAMS", Message = $"决策 {decision} 跨请求续跑需薄桥内存 runner 直通——当前版本占位", Recovery = "rollback / stop" } };
-                                break;
-                        }
+                            switch (decision)
+                            {
+                                case "rollback":
+                                    txn?.GetType().GetMethod("Abort")?.Invoke(txn, null);   // §6.2 回退=Abort 全撤零痕迹
+                                    return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["note"] = $"已 Abort——前 {paused.CompletedCount} 项零痕迹全撤（图回初始指纹）；剩余 {paused.RemainingOps.Count} 项丢弃", ["undo_hint"] = "事务级回滚——不占 UNDO 栈" };
+                                case "stop":
+                                    txn?.GetType().GetMethod("Commit")?.Invoke(txn, null);   // 停止=已成功项保留
+                                    return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["note"] = $"已 Commit——保留已完成 {paused.CompletedCount} 项；剩余 {paused.RemainingOps.Count} 项丢弃" };
+                                default:
+                                    throw new InvalidOperationException($"决策 {decision} 跨请求续跑需薄桥内存 runner 直通——当前版本占位");
+                            }
+                        }, 30000);
+                        paused.SharedTxnPending = false;
+                        Execution.BatchExecutor.ResolvePaused(batchId);
+                        resp = new McpResponse { Id = req.Id, Ok = true, Result = mainResp as Dictionary<string, object> ?? new Dictionary<string, object> { ["raw"] = mainResp } };
                     }
                 }
             }

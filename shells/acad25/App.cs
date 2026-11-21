@@ -17,6 +17,7 @@ public class App : IExtensionApplication
     public void Initialize()
     {
         _app.Initialize(Token, idleScheduler: _idle);          // 六步：Executor 用真 Idle 重建
+        _app.Invoker.SetIdleReattach(_idle.Reattach);          // #16 修复：事务边界后重挂 Idle
         var ctx = new CadMcp.Bridge.Dispatch.CadOpContext       // Initialize 后取新 Executor 引用
         {
             Executor = _app.Executor,

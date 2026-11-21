@@ -7,6 +7,9 @@ public interface IIdleScheduler
 {
     /// <summary>CAD 空闲时回调（Idle 事件）——实现方保证在 CAD 主线程触发</summary>
     void OnIdle(Action work);
+
+    /// <summary>M3.2 自查③（#16 修复路径 C）：事务边界后重挂——幂等（Detach+重挂）</summary>
+    void Reattach();
 }
 
 /// <summary>SDP §4.4-D / M1.5-1 — MainThreadExecutor（薄桥⑭）：Idle 队列三态 CAS</summary>

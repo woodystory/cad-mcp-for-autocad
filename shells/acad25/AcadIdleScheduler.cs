@@ -24,4 +24,12 @@ public sealed class AcadIdleScheduler : IIdleScheduler
 
     /// <summary>卸载时解除挂接（防泄漏）</summary>
     public void Detach() => Application.Idle -= OnCadIdle;
+
+    /// <summary>M3.2 自查③（#16 修复路径 C）：事务边界后重挂——幂等（先 Detach 再挂）</summary>
+    public void Reattach()
+    {
+        Application.Idle -= OnCadIdle;
+        Application.Idle += OnCadIdle;
+        LoopLog.Write("AcadIdleScheduler: Reattach 重挂完成");
+    }
 }

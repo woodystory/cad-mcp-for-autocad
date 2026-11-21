@@ -13,6 +13,7 @@ public class EndToEndTests
     {
         public Action? Pending { get; private set; }
         public void OnIdle(Action work) => Pending = work;
+        public void Reattach() { }
         public void Fire() => Pending?.Invoke();
     }
 

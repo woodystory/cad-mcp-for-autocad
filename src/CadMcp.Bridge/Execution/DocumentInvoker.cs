@@ -28,6 +28,10 @@ public sealed class DocumentInvoker
 
     public DocumentInvoker(Func<bool> revalidate) => _revalidate = revalidate;
 
+    /// <summary>M3.2 自查③（#16）：事务边界后 Idle 重挂回调（壳注入——可空=测试环境）</summary>
+    private Action? _reattachIdle;
+    public void SetIdleReattach(Action reattach) => _reattachIdle = reattach;
+
     public void Initialize() { /* 锁对象已建（字段初始化即完成——空实现保持） */ }
 
     /// <summary>锁内执行：写锁 + 锁内复验 + 事务包裹（⑯ 联动）——复验失败 TARGET_CHANGED</summary>
@@ -57,6 +61,7 @@ public sealed class DocumentInvoker
         finally
         {
             _lock.ExitWriteLock();
+            _reattachIdle?.Invoke();   // #16 修复：事务边界后重挂 Idle（三次复现根因——Commit/Abort 打断挂接）
         }
     }
 
