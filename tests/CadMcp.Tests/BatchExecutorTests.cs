@@ -6,10 +6,15 @@ using Xunit;
 namespace CadMcp.Tests;
 
 /// <summary>M3.1-D1 · BatchExecutor 六禁/软提示/暂停态/resume</summary>
+[Collection("BatchExecutor-Serial")]
 public class BatchExecutorTests
 {
     private static BatchExecutor NewExec(Func<string, Dictionary<string, object>, McpResponse>? single = null)
-        => new((cmd, p) => single?.Invoke(cmd, p) ?? new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["cmd"] = cmd } });
+    {
+        var exec = new BatchExecutor((cmd, p) => single?.Invoke(cmd, p) ?? new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["cmd"] = cmd } });
+        exec.SetSkipRunner(remaining => exec.Execute(remaining, (cmd, p) => exec.RunSinglePublic(cmd, p), () => new Dictionary<string, object>()));   // 闭包捕获 exec（已赋值）
+        return exec;
+    }
 
     [Fact]
     public void Preflight_Empty_Ops_Rejected() =>
@@ -55,7 +60,7 @@ public class BatchExecutorTests
             new() { ["cmd"] = "create_line", ["params"] = new Dictionary<string, object>() },
             new() { ["cmd"] = "create_circle", ["params"] = new Dictionary<string, object>() },
         };
-        var r = NewExec().Execute(ops);
+        var r = NewExec().Execute(ops, (cmd, p) => new Dictionary<string, object>(), () => new Dictionary<string, object>());
         Assert.True(r.Ok);
         Assert.Equal("completed", ((Dictionary<string, object>)r.Result!)["status"]);
         Assert.Equal(2, ((Dictionary<string, object>)r.Result!)["total"]);
@@ -67,7 +72,7 @@ public class BatchExecutorTests
         // 501 op 全成功——回执附 warning 不硬拒
         var ops = new List<Dictionary<string, object>>();
         for (var i = 0; i < 501; i++) ops.Add(new Dictionary<string, object> { ["cmd"] = "noop_test" });
-        var r = NewExec().Execute(ops);
+        var r = NewExec().Execute(ops, (cmd, p) => new Dictionary<string, object>(), () => new Dictionary<string, object>());
         Assert.True(r.Ok);
         var result = (Dictionary<string, object>)r.Result!;
         Assert.True(((List<string>)result["warnings"]).Count > 0, "超 500 应附 warning");
@@ -88,7 +93,7 @@ public class BatchExecutorTests
         {
             new() { ["cmd"] = "a1" }, new() { ["cmd"] = "a2" }, new() { ["cmd"] = "a3" },
         };
-        var r = exec.Execute(ops);
+        var r = exec.Execute(ops, (cmd, p) => exec.RunSinglePublic(cmd, p), () => new Dictionary<string, object>());
         var batch = (Dictionary<string, object>)((Dictionary<string, object>)r.Result!)["batch"];
         Assert.Equal("paused", batch["status"]);
         Assert.Equal(1, batch["completed"]);
@@ -104,9 +109,13 @@ public class BatchExecutorTests
                 ? throw new InvalidOperationException("boom")
                 : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
         var ops = new List<Dictionary<string, object>> { new() { ["cmd"] = "ok1" }, new() { ["cmd"] = "boom" }, new() { ["cmd"] = "ok2" } };
-        exec.Execute(ops);   // 暂停在 boom（index 1）
+        Func<string, Dictionary<string, object>, Dictionary<string, object>> stepFn = (cmd, p) => exec.RunSinglePublic(cmd, p);
+        Func<Dictionary<string, object>> capFn = () => new Dictionary<string, object>();
+        exec.Execute(ops, stepFn, capFn);   // 暂停在 boom（index 1）
         var batchId = BatchExecutor.CurrentPaused!.BatchId;
-        var r = exec.Resume(batchId, "skip");
+        McpResponse r;
+        try { r = exec.Resume(batchId, "skip"); }
+        catch (NullReferenceException nre) { throw new Exception("Resume NullRef 堆栈: " + nre.StackTrace); }
         Assert.True(r.Ok);
         var result = (Dictionary<string, object>)r.Result!;
         Assert.Equal("completed", result["status"]);   // 剩余 ok2 完成
@@ -119,7 +128,7 @@ public class BatchExecutorTests
         var exec = NewExec();
         var ops = new List<Dictionary<string, object>> { new() { ["cmd"] = "x" }, new() { ["cmd"] = "boom" } };
         var bad = NewExec((cmd, p) => cmd == "boom" ? throw new InvalidOperationException("e") : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
-        bad.Execute(ops);
+        bad.Execute(ops, (cmd, p) => bad.RunSinglePublic(cmd, p), () => new Dictionary<string, object>());
         var batchId = BatchExecutor.CurrentPaused!.BatchId;
         var r = exec.Resume(batchId, "rollback");
         var result = (Dictionary<string, object>)r.Result!;
@@ -130,7 +139,7 @@ public class BatchExecutorTests
     public void Resume_Stop_Keeps_Completed()
     {
         var bad = NewExec((cmd, p) => cmd == "boom" ? throw new InvalidOperationException("e") : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
-        bad.Execute(new List<Dictionary<string, object>> { new() { ["cmd"] = "a" }, new() { ["cmd"] = "boom" } });
+        bad.Execute(new List<Dictionary<string, object>> { new() { ["cmd"] = "a" }, new() { ["cmd"] = "boom" } }, (cmd, p) => bad.RunSinglePublic(cmd, p), () => new Dictionary<string, object>());
         var batchId = BatchExecutor.CurrentPaused!.BatchId;
         var r = bad.Resume(batchId, "stop");
         var result = (Dictionary<string, object>)r.Result!;
@@ -141,7 +150,7 @@ public class BatchExecutorTests
     public void Resume_Wrong_BatchId_Rejected()
     {
         var bad = NewExec((cmd, p) => cmd == "boom" ? throw new InvalidOperationException("e") : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
-        bad.Execute(new List<Dictionary<string, object>> { new() { ["cmd"] = "boom" } });
+        bad.Execute(new List<Dictionary<string, object>> { new() { ["cmd"] = "boom" } }, (cmd, p) => bad.RunSinglePublic(cmd, p), () => new Dictionary<string, object>());
         var r = bad.Resume("wrong-id", "skip");
         Assert.False(r.Ok);
     }

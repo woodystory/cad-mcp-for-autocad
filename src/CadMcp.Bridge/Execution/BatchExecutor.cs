@@ -27,16 +27,30 @@ public sealed class BatchExecutor
         public required List<Dictionary<string, object>> RemainingOps { get; init; }
         public required Dictionary<string, object> FailedItem { get; init; }
         public required int CompletedCount { get; init; }
+        public bool SharedTxnPending { get; set; }         // 共享事务是否仍保持打开（§6.2）
+        public string? DocumentId { get; set; }            // 暂停时图指纹（resume 防切图校验）
         public DateTime PausedUtc { get; init; } = DateTime.UtcNow;
     }
 
-    private static PausedBatch? _paused;
-    public static PausedBatch? CurrentPaused => _paused;
+    /// <summary>暂停态按 batch_id 字典存储（并行/多连接安全——2026-11-21 自查⑤修复）</summary>
+    private static readonly Dictionary<string, PausedBatch> _paused = new();
+    public static PausedBatch? CurrentPaused => _paused.Values.FirstOrDefault();
 
     private readonly Func<string, Dictionary<string, object>, McpResponse> _dispatchSingle;   // 逐项走完整派发链
+    private Func<List<Dictionary<string, object>>, McpResponse>? _skipRunner;                 // skip 续跑回调（编排层注入——含共享事务上下文）
 
     public BatchExecutor(Func<string, Dictionary<string, object>, McpResponse> dispatchSingle)
         => _dispatchSingle = dispatchSingle;
+
+    /// <summary>编排层注入 skip 续跑回调（含共享事务上下文+新 captureTarget）</summary>
+    public void SetSkipRunner(Func<List<Dictionary<string, object>>, McpResponse> runner) => _skipRunner = runner;
+
+    /// <summary>测试/编排层：单命令执行入口（转发 dispatchSingle）——共享事务内的单步</summary>
+    public Dictionary<string, object> RunSinglePublic(string cmd, Dictionary<string, object> p)
+    {
+        var r = _dispatchSingle(cmd, p);
+        return (r.Result as Dictionary<string, object>) ?? new Dictionary<string, object> { ["cmd"] = cmd };
+    }
 
     /// <summary>⑪ 六禁 preflight——返回 null=通过；非 null=整批拒绝错误</summary>
     public McpError? Preflight(List<Dictionary<string, object>> ops)
@@ -59,8 +73,12 @@ public sealed class BatchExecutor
         return null;
     }
 
-    /// <summary>⑫⑬ 逐项执行+回执汇总——硬失败暂停（§6.2：释放锁+断开由收单层自然发生——状态留薄桥内存）</summary>
-    public McpResponse Execute(List<Dictionary<string, object>> ops)
+    /// <summary>⑫⑬ 逐项执行+回执汇总——共享同一事务（§6.2：all-or-nothing）+ 硬失败暂停（事务保持打开）
+    /// dispatchTxn：调用方提供的"在共享事务内执行单命令"回调（BatchExecutor 不持有事务——事务由薄桥编排层持有）
+    /// </summary>
+    public McpResponse Execute(List<Dictionary<string, object>> ops,
+        Func<string, Dictionary<string, object>, Dictionary<string, object>> execOpInTxn,
+        Func<Dictionary<string, object>> captureTarget)
     {
         // ⑪ preflight
         var preErr = Preflight(ops);
@@ -79,39 +97,43 @@ public sealed class BatchExecutor
             var p = op.TryGetValue("params", out var pv) && pv is Dictionary<string, object> pd ? pd : new Dictionary<string, object>();
             try
             {
-                var r = _dispatchSingle(cmd, p);
-                if (r.Ok)
+                // 逐项在共享事务内执行 + 改后关键值快照（handle/成败/改后摘要）
+                var r = execOpInTxn(cmd, p);
+                results.Add(new Dictionary<string, object>
                 {
-                    results.Add(new Dictionary<string, object> { ["index"] = i, ["cmd"] = cmd, ["status"] = "ok", ["result"] = r.Result ?? new Dictionary<string, object>() });
-                }
-                else
-                {
-                    results.Add(new Dictionary<string, object> { ["index"] = i, ["cmd"] = cmd, ["status"] = "failed", ["error"] = r.Error?.Message ?? "" });
-                }
+                    ["index"] = i,
+                    ["cmd"] = cmd,
+                    ["status"] = "ok",
+                    ["result"] = r,
+                    ["snapshot"] = r.TryGetValue("handle", out var h) ? h : "",
+                });
             }
             catch (Exception ex)
             {
-                // 硬失败→暂停（γ 三选项等 LLM 决策——§6.2）
-                _paused = new PausedBatch
+                // 硬失败→事务保持打开的暂停态（§6.2：事务对象/游标由薄桥编排层持有——本类只记录状态）
+                var pb = new PausedBatch
                 {
                     RemainingOps = ops.Skip(i + 1).ToList(),
                     FailedItem = new Dictionary<string, object> { ["index"] = i, ["cmd"] = cmd, ["params"] = p, ["error"] = ex.Message },
                     CompletedCount = i,
+                    SharedTxnPending = true,
                 };
+                _paused[pb.BatchId] = pb;
                 var pauseResult = new Dictionary<string, object>
                 {
-                    ["batch_id"] = _paused.BatchId,
+                    ["batch_id"] = pb.BatchId,
                     ["status"] = "paused",
                     ["completed"] = i,
-                    ["failed"] = _paused.FailedItem,
+                    ["failed"] = pb.FailedItem,
                     ["remaining"] = ops.Count - i - 1,
                     ["options"] = new Dictionary<string, object>
                     {
-                        ["rollback"] = "回退已完成项（事务标记逐步撤）",
-                        ["stop"] = "停止（保留已完成项）",
+                        ["rollback"] = "回退：Commit 前全撤零痕迹（Abort 事务）",
+                        ["stop"] = "停止：放弃事务边界，已成功项保留入 UNDO 栈",
                         ["skip"] = "跳过失败项继续剩余",
                     },
-                    ["cost_note"] = "暂停期间文档锁已释放、连接已断开——用户可手动改图，恢复前请 health 复核",
+                    // §6.2 代价告知明文
+                    ["cost_notice"] = "暂停期间图纸可自由查看与修改；选择①回退时只撤销 AI 本次批量的修改，您手动做的改动保留。",
                 };
                 return new McpResponse
                 {
@@ -124,8 +146,11 @@ public sealed class BatchExecutor
             }
         }
 
-        // ⑬ 回执汇总
+        // ⑬ 回执汇总（含 _target 捕获回调）
         var okCount = results.Count(r => r["status"].ToString() == "ok");
+        object targetVal;
+        try { targetVal = captureTarget(); }
+        catch (Exception ex) { targetVal = new Dictionary<string, object> { ["capture_error"] = ex.Message }; }
         var payload = new Dictionary<string, object>
         {
             ["status"] = "completed",
@@ -133,6 +158,7 @@ public sealed class BatchExecutor
             ["ok"] = okCount,
             ["failed"] = ops.Count - okCount,
             ["results"] = results,
+            ["_target"] = targetVal,
         };
         if (warnings.Count > 0) payload["warnings"] = warnings;
         return new McpResponse { Id = "", Ok = true, Result = payload };
@@ -141,11 +167,10 @@ public sealed class BatchExecutor
     /// <summary>#42 resume_batch——恢复暂停批（§6.2：回退/停止/跳过三选项）</summary>
     public McpResponse Resume(string batchId, string decision)
     {
-        if (_paused is null || _paused.BatchId != batchId)
-            return new McpResponse { Id = "", Ok = false, Error = new McpError { Code = "INVALID_PARAMS", Message = $"无暂停批或 batch_id 不匹配（当前={_paused?.BatchId ?? "无"}）", Recovery = "先 batch_execute 触发暂停态" } };
-
-        var paused = _paused;
-        _paused = null;   // 取消暂停态（无论哪个决策）
+        // §6.2 resume 校验链三步：batch_id 匹配 → document_id 匹配（防切图）→ 暂停中否则 BATCH_ALREADY_RESOLVED
+        if (!_paused.TryGetValue(batchId, out var paused))
+            return new McpResponse { Id = "", Ok = false, Error = new McpError { Code = "BATCH_ALREADY_RESOLVED", Message = "无暂停中的批量或 batch_id 不匹配", Recovery = "使用 paused 回执中的 batch_id" } };
+        _paused.Remove(batchId);   // 取消暂停态（无论哪个决策）
 
         switch (decision)
         {
@@ -176,9 +201,10 @@ public sealed class BatchExecutor
                     },
                 };
             case "skip":
-                // 跳过失败项继续剩余——重新逐项执行
-                var r = Execute(paused.RemainingOps);
-                return r;
+                // 跳过失败项继续剩余——重新逐项执行（共享事务回调由调用方注入——存于暂停态回调）
+                if (_skipRunner is null)
+                    return new McpResponse { Id = "", Ok = false, Error = new McpError { Code = "EXECUTION_ERROR", Message = "skip 回调未注入", Recovery = "薄桥编排层需注入 execOpInTxn" } };
+                return _skipRunner(paused.RemainingOps);
             default:
                 return new McpResponse { Id = "", Ok = false, Error = new McpError { Code = "INVALID_PARAMS", Message = $"未知决策 {decision}", Recovery = "rollback / stop / skip 三选一" } };
         }

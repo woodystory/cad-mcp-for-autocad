@@ -76,7 +76,25 @@ public sealed class PluginClient : LoggedCall.ISendBoundAsync
             });
             framing.WriteLine(pipe, frame);
             var resp = framing.ReadLine(pipe);
-            return new Dictionary<string, object> { ["raw"] = resp ?? "" };
+            var result = new Dictionary<string, object> { ["raw"] = resp ?? "" };
+            // 契约② Dispatcher 对账（M3.1 自查②修复）：回执 _target.document_id vs 发送预期 document_id——不一致附 _mismatch
+            try
+            {
+                if (resp is not null && Owner?.DocumentId is not null)
+                {
+                    var doc = System.Text.Json.JsonDocument.Parse(resp);
+                    if (doc.RootElement.TryGetProperty("result", out var resEl) && resEl.TryGetProperty("_target", out var tEl)
+                        && tEl.TryGetProperty("document_id", out var didEl))
+                    {
+                        var actual = didEl.GetString() ?? "";
+                        result["_target_actual"] = actual;
+                        if (!actual.Contains(Owner.DocumentId) && actual != Owner.DocumentId)
+                            result["_target_mismatch"] = $"预期 {Owner.DocumentId} 实际 {actual}——防写错图对账告警";
+                    }
+                }
+            }
+            catch { /* 回执非 JSON/_target 缺失——对账跳过（查询类无 _target 正常） */ }
+            return result;
         }
         finally
         {
