@@ -293,11 +293,12 @@ public sealed class CommandDispatcher
                 };
                 }   // else（通道选择）闭合
             }
-            catch (TimeoutException)
+            catch (TimeoutException tex)
             {
                 // #1 通道标记：主线程队列超时一次 → 死 → 后续帧走 COM 代理
                 CadOpContext.MainChannelDead = true;
-                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "EXECUTION_TIMEOUT", Message = "主线程队列超时（已切换 COM 代理通道）", Recovery = "重发本命令——下一帧起走代理通道" } };
+                var isJobTimeout = tex.Message.Contains("JOB_TIMEOUT");
+                resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = isJobTimeout ? "JOB_TIMEOUT" : "EXECUTION_TIMEOUT", Message = tex.Message + "（已切换 COM 代理通道）", Recovery = "重发本命令——下一帧起走代理通道" } };
             }
             catch (Exception ex)   // 业务异常（含事务内失败——D-3 Rollback 后 rethrow）→ 错误帧回执（不断连接）
             {
