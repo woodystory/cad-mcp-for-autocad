@@ -167,8 +167,8 @@ private static Dictionary<string, object> EntitySummary(Transaction tr, Entity e
         ["type"] = ent.GetType().Name,
         ["layer"] = ent.Layer,
         ["space"] = ent.OwnerId.IsNull ? "?" : (tr.GetObject(ent.OwnerId, OpenMode.ForRead) is BlockTableRecord b ? (b.Name == "*Model_Space" ? "model" : b.Name) : "?"),
-        ["bounds_min"] = min is null ? null : new Dictionary<string, object> { ["x"] = min.Value.Item1, ["y"] = min.Value.Item2 },
-        ["bounds_max"] = max is null ? null : new Dictionary<string, object> { ["x"] = max.Value.Item1, ["y"] = max.Value.Item2 },
+        ["bounds_min"] = min is null ? null! : new Dictionary<string, object> { ["x"] = min.Value.Item1, ["y"] = min.Value.Item2 },
+        ["bounds_max"] = max is null ? null! : new Dictionary<string, object> { ["x"] = max.Value.Item1, ["y"] = max.Value.Item2 },
     };
 }
 
@@ -296,7 +296,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
         var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
         var summary = EntitySummary(tr, ent);
-        summary["text"] = ent is DBText dt ? dt.TextString : ent is MText mt ? mt.Contents : null;
+        summary["text"] = ent is DBText dt ? dt.TextString : ent is MText mt ? mt.Contents : null!;
         // U1 追加（23:50）：块引用读全部 AttributeReference（用户要看属性全量）
         if (ent is BlockReference br)
         {
@@ -466,11 +466,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
             var blockName = btr.Name;
             if (blockName.StartsWith("*")) continue;   // 匿名块跳过
             // 设备块判定：块名含设备语义关键词（电气图典型——M2.4 真机实测后按图调整）
-                        var hasAttrs = false;
             var attrCol2 = br.AttributeCollection;
-            if (attrCol2 is not null)
-                foreach (ObjectId aid in attrCol2)
-                    if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference) { hasAttrs = true; break; }
             // 设备块判定 v2（u1-test 实证修正）：天正电气导出图的特征=设备块被匿名化为 $Equip$/$TelecSys$ 前缀
             var isDevice = blockName.StartsWith("$Equip$", StringComparison.OrdinalIgnoreCase)
                 || new[] { "设备", "灯", "插座", "箱", "泵", "开关", "探头", "模块", "报警", "烟感", "温感", "消火栓", "喷淋", "应急", "指示", "喇叭", "广播", "电话", "配电", "端子", "light", "socket", "box", "pump", "switch", "detector", "alarm" }
@@ -668,7 +664,9 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var e1 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h1) ?? throw new InvalidOperationException($"句柄 {h1} 未找到");
         var e2 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h2) ?? throw new InvalidOperationException($"句柄 {h2} 未找到");
         var pts = new Point3dCollection();
+#pragma warning disable CS0618   // SigProbe 实证：net8 下可用签名即此 4 参版（5 参 IntPtr 版不可载）——SDK 过时标记不适用
         e1.IntersectWith(e2, Intersect.OnBothOperands, pts, IntPtr.Zero.ToInt64(), IntPtr.Zero.ToInt64());
+#pragma warning restore CS0618
         var list = new List<Dictionary<string, object>>();
         foreach (Point3d pt in pts)
             list.Add(new Dictionary<string, object> { ["x"] = pt.X, ["y"] = pt.Y });
