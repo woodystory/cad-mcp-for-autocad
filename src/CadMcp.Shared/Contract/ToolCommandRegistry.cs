@@ -49,5 +49,6 @@ public static class ToolCommandRegistry
         ["acad_create_dwg2"] = "create_dwg2",
         ["acad_set_entity_visibility"] = "set_entity_visibility",
         ["acad_resume_batch"] = "resume_batch",
+        ["acad_batch_execute"] = "batch_execute",
     };
 }

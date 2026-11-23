@@ -3,22 +3,22 @@ using Xunit;
 
 namespace CadMcp.Tests;
 
-/// <summary>M2.0-D4 工具目录（V2）——42 条可见/族划分/只读推导</summary>
+/// <summary>M2.0-D4 工具目录（V2）——43 条可见/族划分/只读推导</summary>
 public class ToolDirectoryTests
 {
     [Fact]
-    public void Tools_List_42_Visible()
+    public void Tools_List_43_Visible()
     {
         Assert.True(ToolDirectory.VerifyCount(out var n));
-        Assert.Equal(42, n);
+        Assert.Equal(43, n);
     }
 
     [Fact]
-    public void Family_Split_C20_B22()
+    public void Family_Split_C20_B23()
     {
         var tools = ToolDirectory.Build();
         Assert.Equal(20, tools.Count(t => t.Family == "C"));
-        Assert.Equal(22, tools.Count(t => t.Family == "B"));
+        Assert.Equal(23, tools.Count(t => t.Family == "B"));
     }
 
     [Fact]

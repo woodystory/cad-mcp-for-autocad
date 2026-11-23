@@ -51,7 +51,8 @@ public class SdpRegistryAlignmentTests
         "acad_zoom_extents",
         "acad_zoom_window",
         "acad_zoom_to_entity",
-        "acad_resume_batch"
+        "acad_resume_batch",
+        "acad_batch_execute",
     ];
 
     [Fact]

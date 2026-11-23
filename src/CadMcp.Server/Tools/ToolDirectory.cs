@@ -23,6 +23,7 @@ public static class ToolDirectory
         "create_block", "insert_block", "block_intersect", "set_layer_props", "modify_entity",
         "write_xdata", "add_group", "delete_group", "create_dwg", "create_dwg2",
         "set_entity_visibility", "resume_batch",
+        "batch_execute",
     };
 
     private static readonly Dictionary<string, string> Descriptions = new()
@@ -51,5 +52,5 @@ public static class ToolDirectory
     }
 
     /// <summary>tools/list 完整性（V2）：42 条可见</summary>
-    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 42; }
+    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 43; }
 }
