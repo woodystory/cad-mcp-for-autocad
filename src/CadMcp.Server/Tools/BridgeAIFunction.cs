@@ -1,0 +1,98 @@
+using CadMcp.Server.Client;
+using CadMcp.Server.Orchestration;
+using Microsoft.Extensions.AI;
+using CadMcp.Server.Config;
+using CadMcp.Server.Orchestration;
+using CadMcp.Shared.Envelope;
+using System.ComponentModel;
+using System.Text.Json;
+
+namespace CadMcp.Server.Tools;
+
+/// <summary>
+/// M5-#25 — BridgeAIFunction：42 工具的动态 AIFunction 载体（1 类 × 43 实例）。
+/// JsonSchema 从 SchemaValidator 导出（单一事实源——参数面与薄桥零漂移）；
+/// InvokeAsync 走 LoggedCall 六步全链（只读闸/代码闸/目录单推/TARGET 折返/并发闸——M2.2 成果全复用）。
+/// </summary>
+public sealed class BridgeAIFunction : AIFunction
+{
+    private readonly ToolDirectoryEntry _entry;
+    private readonly DwgMcpConfig _cfg;
+    private readonly Func<LoggedCall.ISendBoundAsync> _senderFactory;
+    private readonly LoggedCall.TargetBindingOwner? _owner;
+    private readonly string _jsonSchema;
+
+    public BridgeAIFunction(
+        ToolDirectoryEntry entry,
+        DwgMcpConfig cfg,
+        Func<LoggedCall.ISendBoundAsync> senderFactory,
+        LoggedCall.TargetBindingOwner? owner = null)
+    {
+        _entry = entry;
+        _cfg = cfg;
+        _senderFactory = senderFactory;
+        _owner = owner;
+        // 参数 schema 从 SchemaValidator 导出（单一事实源）
+        var schema = ParamSchemas.All.TryGetValue(entry.BridgeCommand, out var ps)
+            ? ps
+            : new ParamSchema { Required = new() };
+        _jsonSchema = SchemaValidator.ExportJsonSchema(schema);
+    }
+
+    public override string Name => _entry.Name;
+    public override string Description => _entry.Description;
+    public override JsonElement JsonSchema
+        => JsonSerializer.Deserialize<JsonElement>(_jsonSchema);
+    public override IReadOnlyDictionary<string, object?> AdditionalProperties
+        => new Dictionary<string, object?>
+        {
+            ["family"] = _entry.Family,
+            ["readOnly"] = _entry.IsReadOnly,
+            ["bridgeCommand"] = _entry.BridgeCommand,
+        };
+
+    protected override ValueTask<object?> InvokeCoreAsync(
+        AIFunctionArguments arguments, CancellationToken cancellationToken)
+    {
+        // 参数字典化（AIFunctionArguments → Dictionary<string, object>——JsonElement 解包）
+        var args = new Dictionary<string, object>();
+        foreach (var kv in arguments)
+            args[kv.Key] = kv.Value ?? new object();
+
+        try
+        {
+            var sender = _senderFactory();
+            var r = LoggedCall.Run(_entry.Name, args, _cfg, sender, owner: _owner);
+
+            // 折返/闸错误 → 错误作为结果（MCP 模式：isError=false+错误 JSON——三段式文案直达 LLM）
+            if (r.FoldedError is not null)
+                return ValueTask.FromResult<object?>(new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["error"] = new Dictionary<string, object>
+                    {
+                        ["code"] = r.FoldedError.Code ?? "UNKNOWN",
+                        ["message"] = r.FoldedError.Message,
+                        ["recovery"] = r.FoldedError.Recovery ?? "",
+                    },
+                });
+            if (!r.PassedGates)
+                return ValueTask.FromResult<object?>(new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["error"] = new Dictionary<string, object> { ["code"] = r.GateErrorCode ?? "GATE_REJECTED", ["message"] = "请求被策略闸拒绝", ["recovery"] = "检查只读模式/命令白名单配置" },
+                });
+
+            return ValueTask.FromResult<object?>(r.DispatchPayload);
+        }
+        catch (Exception ex)
+        {
+            // 派发层意外异常 → 错误作为结果（三段式）
+            return ValueTask.FromResult<object?>(new Dictionary<string, object>
+            {
+                ["ok"] = false,
+                ["error"] = new Dictionary<string, object> { ["code"] = "EXECUTION_ERROR", ["message"] = ex.Message, ["recovery"] = "检查 CAD 运行状态与参数后重试" },
+            });
+        }
+    }
+}

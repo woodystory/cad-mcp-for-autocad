@@ -79,6 +79,39 @@ public static class SchemaValidator
             _ => false,
         };
     }
+    /// <summary>M5-#25 — 参数 schema 导出为 MCP 兼容 JSON Schema（单一事实源喂宿主——参数面零漂移）</summary>
+    public static string ExportJsonSchema(ParamSchema schema)
+    {
+        var props = new Dictionary<string, object>();
+        var required = new List<string>();
+        foreach (var kv in schema.Required)
+        {
+            props[kv.Key] = TypeToSchema(kv.Value);
+            required.Add(kv.Key);
+        }
+        foreach (var kv in schema.Optional)
+            props[kv.Key] = TypeToSchema(kv.Value);
+        var doc = new Dictionary<string, object>
+        {
+            ["type"] = "object",
+            ["properties"] = props,
+            ["required"] = required,
+            ["additionalProperties"] = false,
+        };
+        return System.Text.Json.JsonSerializer.Serialize(doc);
+    }
+
+    /// <summary>薄桥类型词 → JSON Schema 子 schema</summary>
+    private static Dictionary<string, object> TypeToSchema(string t) => t switch
+    {
+        "number" => new Dictionary<string, object> { ["type"] = "number" },
+        "string" => new Dictionary<string, object> { ["type"] = "string" },
+        "boolean" => new Dictionary<string, object> { ["type"] = "boolean" },
+        "array" => new Dictionary<string, object> { ["type"] = "array" },
+        "object" => new Dictionary<string, object> { ["type"] = "object" },
+        _ => new Dictionary<string, object> { ["type"] = "string" },
+    };
+
 }
 
 /// <summary>方法表 42 条的参数 schema 注册表（M1.1-5 生成最小面——收窄版 Hatch/Dimension 收窄在 M3.1 schema 时体现）</summary>
@@ -132,6 +165,6 @@ public static class ParamSchemas
         ["create_dwg2"] = new() { Required = new() { ["path"] = "string", ["template"] = "string" } },
         ["set_entity_visibility"] = new() { Required = new() { ["handles"] = "array", ["visible"] = "boolean" } },
         ["batch_execute"] = new() { Required = new() { ["ops"] = "array" } },
-        ["resume_batch"] = new() { Required = new() { ["batch_id"] = "string", ["decision"] = "string" } },   // rollback|stop|skip
+        ["resume_batch"] = new() { Required = new() { ["batch_id"] = "string", ["decision"] = "string" } },
     };
 }

@@ -35,8 +35,10 @@ public static class McpServerHost
     /// <summary>M2.4-E2 — SDK Run（stdio 最小接线——#1 遗漏清偿）：宿主拉起入口</summary>
     public static async Task RunStdioAsync(DwgMcpConfig cfg)
     {
+        // M5-#25：动态工具注册（43 工具 AIFunction——ToolDirectory × SchemaValidator 单一事实源）
+        var tools = McpToolFactory.BuildAll(cfg).ToList();
         var services = BuildServices(cfg);
-        services.AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly();
+        services.AddMcpServer().WithStdioServerTransport().WithTools(tools.ToArray());
         await services.BuildServiceProvider().GetRequiredService<ModelContextProtocol.Server.McpServer>().RunAsync();
     }
 
