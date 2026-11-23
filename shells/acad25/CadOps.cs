@@ -579,7 +579,10 @@ private static object ListTextStyles(Dictionary<string, object> p)
     {
         var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
         var cx = GetDouble(p, "center", "x"); var cy = GetDouble(p, "center", "y");
-        var mx = GetDouble(p, "major_axis", "x"); var my = GetDouble(p, "major_axis", "y");
+        // M4-G3 修（schema 对齐）：major/minor:number 标量（SchemaValidator 契约）——原 major_axis 向量键脱节
+        var major = p.TryGetValue("major", out var mj) ? (mj is System.Text.Json.JsonElement jem ? jem.GetDouble() : Convert.ToDouble(mj)) : 100;
+        var minor = p.TryGetValue("minor", out var mn) ? (mn is System.Text.Json.JsonElement jen ? jen.GetDouble() : Convert.ToDouble(mn)) : 50;
+        var mx = major; var my = 0.0;
         var ratio = GetDouble(p, "ratio");
         var ell = new Ellipse(new Point3d(cx, cy, 0), Vector3d.ZAxis, new Vector3d(mx, my, 0), ratio, 0, 2 * Math.PI);
         return EntityResult(AppendEntity(tr, ell), "Ellipse");
@@ -720,7 +723,13 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
         var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
         var appName = p.TryGetValue("app", out var ap) ? ((System.Text.Json.JsonElement)ap).GetString()! : "CADMCP";
-        var values = ((System.Text.Json.JsonElement)p["values"]).EnumerateArray().Select(v => v.GetString() ?? "").ToList();
+        // M4-G3 修（schema 对齐）：data:array of {tag,value}——原 "values" 键与 SchemaValidator 脱节
+        var dataArr = ((System.Text.Json.JsonElement)p["data"]).EnumerateArray().Select(v =>
+        {
+            var tag = v.TryGetProperty("tag", out var tg) ? tg.GetString() ?? "1000" : "1000";
+            var value = v.TryGetProperty("value", out var vl) ? vl.GetString() ?? "" : "";
+            return (tag, value);
+        }).ToList();
         var db = Application.DocumentManager.MdiActiveDocument!.Database;
         // RegApp 注册（幂等）
         var regapps = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
@@ -735,9 +744,12 @@ private static object ListTextStyles(Dictionary<string, object> p)
         ent.UpgradeOpen();
         var rb = new ResultBuffer();
         rb.Add(new TypedValue((int)DxfCode.ExtendedDataRegAppName, appName));
-        foreach (var v in values) rb.Add(new TypedValue((int)DxfCode.ExtendedDataAsciiString, v));
+        foreach (var (tag, value) in dataArr)
+        {
+            rb.Add(new TypedValue((int)DxfCode.ExtendedDataAsciiString, value));
+        }
         ent.XData = rb;
-        return new Dictionary<string, object> { ["handle"] = handle, ["app"] = appName, ["written"] = values.Count };
+        return new Dictionary<string, object> { ["handle"] = handle, ["app"] = appName, ["written"] = dataArr.Count };
     }
 
     private static object AddGroup(Dictionary<string, object> p)
@@ -798,12 +810,19 @@ private static object ListTextStyles(Dictionary<string, object> p)
     private static object SetEntityVisibility(Dictionary<string, object> p)
     {
         var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
-        var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+        // M4-G3 修（schema 对齐）：handles:array（SchemaValidator 契约）——原 handle 单个脱节
+        var handles = ((System.Text.Json.JsonElement)p["handles"]).EnumerateArray().Select(x => x.GetString() ?? "").ToList();
         var visible = p.TryGetValue("visible", out var v) && ((System.Text.Json.JsonElement)v).GetBoolean();
-        var ent = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
-        ent.UpgradeOpen();
-        ent.Visible = visible;
-        return new Dictionary<string, object> { ["handle"] = handle, ["visible"] = visible };
+        var done = new List<string>();
+        foreach (var handle in handles)
+        {
+            var ent = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
+            ent.UpgradeOpen();
+            ent.Visible = visible;
+            done.Add(handle);
+        }
+        var handle0 = handles.FirstOrDefault() ?? "";
+        return new Dictionary<string, object> { ["handle"] = handle0, ["count"] = done.Count, ["visible"] = visible };
     }
 
     // ==================== M3.1-D6 Z 系清零（§9.3-#18） ====================
@@ -840,6 +859,16 @@ private static object ListTextStyles(Dictionary<string, object> p)
     private static object MeasureDistance(Dictionary<string, object> p)
     {
         var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        // M4-G3 修（schema 对齐）：p1/p2:object 坐标点距（SchemaValidator 契约）——原 handle1/handle2 脱节
+        var x1 = GetDouble(p, "p1", "x"); var y1 = GetDouble(p, "p1", "y");
+        var x2 = GetDouble(p, "p2", "x"); var y2 = GetDouble(p, "p2", "y");
+        var dist = Math.Sqrt(Math.Pow(x2 - x1, 2) + Math.Pow(y2 - y1, 2));
+        return new Dictionary<string, object> { ["distance"] = dist, ["p1"] = new Dictionary<string, object> { ["x"] = x1, ["y"] = y1 }, ["p2"] = new Dictionary<string, object> { ["x"] = x2, ["y"] = y2 } };
+    }
+
+    private static object MeasureDistanceLegacy(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
         var h1 = ((System.Text.Json.JsonElement)p["handle1"]).GetString()!;
         var h2 = ((System.Text.Json.JsonElement)p["handle2"]).GetString()!;
         var e1 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h1) ?? throw new InvalidOperationException($"句柄 {h1} 未找到");
@@ -858,6 +887,28 @@ private static object ListTextStyles(Dictionary<string, object> p)
     }
 
     private static object PointInPoly(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        var x = GetDouble(p, "point", "x"); var y = GetDouble(p, "point", "y");
+        // M4-G3 修（schema 对齐）：polygon:array 坐标（SchemaValidator 契约）——原 polyline_handle 脱节
+        var polyPts = ((System.Text.Json.JsonElement)p["polygon"]).EnumerateArray().Select(pt =>
+        {
+            var px = pt.TryGetProperty("x", out var pxv) ? pxv.GetDouble() : 0;
+            var py = pt.TryGetProperty("y", out var pyv) ? pyv.GetDouble() : 0;
+            return (px, py);
+        }).ToList();
+        var inside = false;
+        for (int a = 0, b = polyPts.Count - 1; a < polyPts.Count; b = a++)
+        {
+            var (ax, ay) = polyPts[a];
+            var (bx, by) = polyPts[b];
+            if ((ay > y) != (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax)
+                inside = !inside;
+        }
+        return new Dictionary<string, object> { ["inside"] = inside, ["point"] = new Dictionary<string, object> { ["x"] = x, ["y"] = y } };
+    }
+
+    private static object PointInPolyLegacy(Dictionary<string, object> p)
     {
         var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
         var x = GetDouble(p, "point", "x"); var y = GetDouble(p, "point", "y");
