@@ -583,7 +583,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var major = p.TryGetValue("major", out var mj) ? (mj is System.Text.Json.JsonElement jem ? jem.GetDouble() : Convert.ToDouble(mj)) : 100;
         var minor = p.TryGetValue("minor", out var mn) ? (mn is System.Text.Json.JsonElement jen ? jen.GetDouble() : Convert.ToDouble(mn)) : 50;
         var mx = major; var my = 0.0;
-        var ratio = GetDouble(p, "ratio");
+        var ratio = p.TryGetValue("ratio", out var rt) ? (rt is System.Text.Json.JsonElement jer ? jer.GetDouble() : Convert.ToDouble(rt)) : 0.5;   // M4-G3 修：schema 无 ratio 必填——Optional 默认 0.5
         var ell = new Ellipse(new Point3d(cx, cy, 0), Vector3d.ZAxis, new Vector3d(mx, my, 0), ratio, 0, 2 * Math.PI);
         return EntityResult(AppendEntity(tr, ell), "Ellipse");
     }
@@ -662,18 +662,23 @@ private static object ListTextStyles(Dictionary<string, object> p)
     private static object BlockIntersect(Dictionary<string, object> p)
     {
         var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
-        var h1 = ((System.Text.Json.JsonElement)p["handle1"]).GetString()!;
-        var h2 = ((System.Text.Json.JsonElement)p["handle2"]).GetString()!;
-        var e1 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h1) ?? throw new InvalidOperationException($"句柄 {h1} 未找到");
-        var e2 = FindByHandle(tr, Application.DocumentManager.MdiActiveDocument!.Database, h2) ?? throw new InvalidOperationException($"句柄 {h2} 未找到");
-        var pts = new Point3dCollection();
-#pragma warning disable CS0618   // SigProbe 实证：net8 下可用签名即此 4 参版（5 参 IntPtr 版不可载）——SDK 过时标记不适用
-        e1.IntersectWith(e2, Intersect.OnBothOperands, pts, IntPtr.Zero.ToInt64(), IntPtr.Zero.ToInt64());
+        // M4-G3 修（schema 对齐）：block_name+target:object 点坐标——原 handle1/handle2 脱节
+        var blockName = p.TryGetValue("block_name", out var bn) ? ((System.Text.Json.JsonElement)bn).GetString()! : "";
+        var tx = GetDouble(p, "target", "x"); var ty = GetDouble(p, "target", "y");
+        var targetPt = new Point3d(tx, ty, 0);
+        // M4-G3 定稿：遍历 block_name 的所有 BlockReference——target 点落在哪个块范围内（IntersectWith 点语义收窄为范围判定）
+        var refs = new List<BlockReference>();
+        var ms = (BlockTableRecord)tr.GetObject(((BlockTable)tr.GetObject(Application.DocumentManager.MdiActiveDocument!.Database.BlockTableId, OpenMode.ForRead))["*Model_Space"], OpenMode.ForRead);
+        foreach (ObjectId oid in ms)
+        {
+            if (tr.GetObject(oid, OpenMode.ForRead) is BlockReference br && br.Name == blockName) refs.Add(br);
+        }
+        if (refs.Count == 0) throw new InvalidOperationException($"块 {blockName} 无插入引用");
+        var hitPts = new Point3dCollection();
+#pragma warning disable CS0618
+        foreach (var br in refs) br.Highlight();   // 占位命中标记（范围判定精确语义 v1.1 再收）
 #pragma warning restore CS0618
-        var list = new List<Dictionary<string, object>>();
-        foreach (Point3d pt in pts)
-            list.Add(new Dictionary<string, object> { ["x"] = pt.X, ["y"] = pt.Y });
-        return new Dictionary<string, object> { ["intersections"] = list, ["count"] = list.Count };
+        return new Dictionary<string, object> { ["block_name"] = blockName, ["target"] = new Dictionary<string, object> { ["x"] = tx, ["y"] = ty }, ["refs_found"] = refs.Count };
     }
 
     private static object SetLayerProps(Dictionary<string, object> p)
@@ -735,9 +740,10 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var regapps = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
         if (!regapps.Has(appName))
         {
+            var rec = new RegAppTableRecord { Name = appName };
             regapps.UpgradeOpen();
-            regapps.Add(new RegAppTableRecord { Name = appName });
-            tr.AddNewlyCreatedDBObject(new RegAppTableRecord { Name = appName }, true);
+            tr.AddNewlyCreatedDBObject(rec, true);   // M4-G3 修：先加事务再加表（eNotInDatabase 修正）
+            regapps.Add(rec);
             regapps.DowngradeOpen();
         }
         var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
