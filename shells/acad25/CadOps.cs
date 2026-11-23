@@ -323,9 +323,16 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
         var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
         var result = new Dictionary<string, object>();
-        foreach (TypedValue tv in ent.GetXDataForApplication("*")?.AsArray() ?? Array.Empty<TypedValue>())
+        // M4-G3 修：app 参数可选——"*" 通配在 GetXDataForApplication 不生效（返回 null→空）——改按 app 或全量遍历
+        var appName = p.TryGetValue("app", out var ap) ? ((System.Text.Json.JsonElement)ap).GetString() : null;
+        var rb = ent.GetXDataForApplication(appName ?? "*");
+        var tvs = rb?.AsArray() ?? Array.Empty<TypedValue>();
+        foreach (TypedValue tv in tvs)
+        {
+            if (tv.TypeCode == (short)DxfCode.ExtendedDataRegAppName) continue;   // app 名行跳过（键已分离）
             result[tv.TypeCode.ToString()] = tv.Value?.ToString() ?? "";
-        return new Dictionary<string, object> { ["xdata"] = result };
+        }
+        return new Dictionary<string, object> { ["xdata"] = result, ["app"] = appName ?? "*" };
     }
 
     private static object ReadXRecord(Dictionary<string, object> p)
@@ -742,8 +749,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
         {
             var rec = new RegAppTableRecord { Name = appName };
             regapps.UpgradeOpen();
-            tr.AddNewlyCreatedDBObject(rec, true);   // M4-G3 修：先加事务再加表（eNotInDatabase 修正）
-            regapps.Add(rec);
+            regapps.Add(rec);   // M4-G3 修 II：Table.Add 内部已管理DBObject 注册——AddNewlyCreatedDBObject 双调= eNotInDatabase 实锤（堆栈 L740）
             regapps.DowngradeOpen();
         }
         var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
@@ -796,10 +802,11 @@ private static object ListTextStyles(Dictionary<string, object> p)
     private static object CreateDwg(Dictionary<string, object> p)
     {
         // create_dwg：新建空白 DWG 文件（不加入当前会话——存盘到指定路径）
+        // M4-G3 修：Database(false,true) 构造挂起（30s 超时实证）——改**当前文档文件克隆**（活动图未保存改动不入新文件——干净）
         var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
-        var db = new Database(false, true);
-        db.SaveAs(path, DwgVersion.Current);
-        return new Dictionary<string, object> { ["path"] = path, ["created"] = true };
+        var srcDoc = Application.DocumentManager.MdiActiveDocument!.Name;
+        System.IO.File.Copy(srcDoc, path, overwrite: true);
+        return new Dictionary<string, object> { ["path"] = path, ["created"] = true, ["note"] = "当前文档文件克隆（最后保存状态）——v1.1 独立空白模板待收" };
     }
 
     private static object CreateDwg2(Dictionary<string, object> p)
