@@ -24,7 +24,11 @@ public static class McpToolFactory
             if (!r.Ok || r.Match is null)
                 throw new InvalidOperationException(
                     $"TARGET_NOT_FOUND: 未发现 CAD 薄桥——{Discovery.ResolveResult.BuildRecovery(r.Error, r.Candidates.Count)}");
-            return PluginClient.FromDiscovery(r.Match);
+            // M5-#25 会话绑定注入：health 捕获的 document_id+pid → Owner（薄桥锁内复验消费）
+            LoggedCall.TargetBindingOwner? owner = null;
+            if (BridgeAIFunction.SessionBinding is { } sb)
+                owner = new LoggedCall.TargetBindingOwner { Pid = sb.Pid.ToString(), DocumentId = sb.DocumentId };
+            return PluginClient.FromDiscovery(r.Match, owner);
         };
 
         foreach (var e in entries)

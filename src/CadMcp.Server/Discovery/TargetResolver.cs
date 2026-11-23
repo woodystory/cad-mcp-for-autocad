@@ -9,8 +9,10 @@ public sealed class TargetResolver
 
     public TargetResolver(string? discoveryDir = null)
     {
-        _discoveryDir = discoveryDir ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp", "discovery");
+        // M5-#25 修：空串（cfg 默认"空=默认"注释语义）与 null 同归默认路径——DwgMcpConfig.DiscoveryDir="" 语义承诺兑现
+        _discoveryDir = string.IsNullOrWhiteSpace(discoveryDir)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp", "discovery")
+            : discoveryDir;
     }
 
     /// <summary>⑨ ListAvailable：枚举+TryReadJson 逐字段（坏文件跳过）+⑩双因子+⑪孤儿顺带删</summary>

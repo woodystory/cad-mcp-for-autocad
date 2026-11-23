@@ -16,6 +16,8 @@ namespace CadMcp.Server.Tools;
 /// </summary>
 public sealed class BridgeAIFunction : AIFunction
 {
+    /// <summary>M5-#25 会话绑定状态：health 成功后记录（document_id+pid）——写命令 target 自动注入源</summary>
+    internal static (string DocumentId, int Pid)? SessionBinding;
     private readonly ToolDirectoryEntry _entry;
     private readonly DwgMcpConfig _cfg;
     private readonly Func<LoggedCall.ISendBoundAsync> _senderFactory;
@@ -61,8 +63,53 @@ public sealed class BridgeAIFunction : AIFunction
 
         try
         {
+            // M5-#25 会话绑定：health 成功→记录 document_id/pid；写命令→senderFactory 注入 Owner
+            if (_entry.BridgeCommand == "health")
+            {
+                // health 结果在 senderFactory 内部解析（见 Factory）——此处仅透传
+            }
+
             var sender = _senderFactory();
             var r = LoggedCall.Run(_entry.Name, args, _cfg, sender, owner: _owner);
+
+            // health 成功捕获会话绑定（宽容提取——payload 可能是格式化 JSON 字符串或对象）
+            if (_entry.BridgeCommand == "health" && r.DispatchPayload is not null)
+            {
+                try
+                {
+                    // DispatchPayload=Send() 返回 Dictionary——raw 键=薄桥帧原文（零转义字符串扫描）
+                    if (r.DispatchPayload is Dictionary<string, object> dict &&
+                        dict.TryGetValue("raw", out var rv) && rv is not null)
+                    {
+                        var rawStr = rv.ToString() ?? "";
+                        var keyDoc = "document_id";
+                        var keyPid = "pid";
+                        var iDoc = rawStr.IndexOf(keyDoc, StringComparison.OrdinalIgnoreCase);
+                        var iPid = rawStr.IndexOf(keyPid, StringComparison.OrdinalIgnoreCase);
+                        string? documentId = null;
+                        int pid = 0;
+                        if (iDoc >= 0)
+                        {
+                            var colon = rawStr.IndexOf(':', iDoc + keyDoc.Length);
+                            var q1 = rawStr.IndexOf('"', colon);
+                            var q2 = rawStr.IndexOf('"', q1 + 1);
+                            if (q1 >= 0 && q2 > q1) documentId = rawStr[(q1 + 1)..q2];
+                        }
+                        if (iPid >= 0)
+                        {
+                            var colon = rawStr.IndexOf(':', iPid + keyPid.Length);
+                            var digits = "";
+                            for (var k = colon + 1; k < rawStr.Length && (char.IsDigit(rawStr[k]) || rawStr[k] == ' ' || rawStr[k] == '\\'); k++)
+                                if (char.IsDigit(rawStr[k])) digits += rawStr[k];
+                                else if (digits.Length > 0) break;
+                            _ = int.TryParse(digits, out pid);
+                        }
+                        if (!string.IsNullOrEmpty(documentId) && pid > 0)
+                            SessionBinding = (documentId, pid);
+                    }
+                }
+                catch { /* 捕获失败不阻塞 health 返回 */ }
+            }
 
             // 折返/闸错误 → 错误作为结果（MCP 模式：isError=false+错误 JSON——三段式文案直达 LLM）
             if (r.FoldedError is not null)
