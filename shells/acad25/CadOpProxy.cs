@@ -34,10 +34,25 @@ public sealed class CadOpProxy
     {
         var p = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(paramsJson)
                 ?? new Dictionary<string, object>();
+        // M3.3-G4.1（契约②恢复）：_target 自证捕获——与直通分支同款（锁内事务捕获→回执附字段）
+        object? targetStamp = null;
         var result = _invoker.Invoke<object>(
-            tx => _cadOp(cmd, p),
+            tx =>
+            {
+                var ts = _cadOp("_target_stamp", p);
+                targetStamp = ts;
+                return _cadOp(cmd, p);
+            },
             _txFactory);
-        return System.Text.Json.JsonSerializer.Serialize(result);
+        // 包装回执：_target + data（与直通分支结构一致——server 侧对账无需区分通道）
+        object dataDict = result is System.Collections.Generic.Dictionary<string, object> dd
+            ? dd
+            : new System.Collections.Generic.Dictionary<string, object> { ["raw"] = result };
+        var receipt = new System.Collections.Generic.Dictionary<string, object>();
+        if (targetStamp is System.Collections.Generic.Dictionary<string, object> tsd)
+            receipt["_target"] = tsd;
+        receipt["data"] = dataDict;
+        return System.Text.Json.JsonSerializer.Serialize(receipt);
     }
 
     /// <summary>COM 入口——健康检查（通道可用性探测）</summary>
