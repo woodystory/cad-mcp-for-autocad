@@ -164,6 +164,7 @@ public static class ParamSchemas
         ["create_dwg"] = new() { Required = new() { ["path"] = "string" } },
         ["create_dwg2"] = new() { Required = new() { ["path"] = "string", ["template"] = "string" } },
         ["erase_entity"] = new() { Required = new() { ["handle"] = "string" } },
+        ["new_doc"] = new() { Required = new() { }, Optional = { ["template"] = "string" } },
         ["create_layer"] = new() { Required = new() { ["name"] = "string" }, Optional = { ["color"] = "number" } },
         ["delete_layer"] = new() { Required = new() { ["name"] = "string" } },
         ["save_doc"] = new() { Required = new() { } },

@@ -305,6 +305,13 @@ public sealed class ResumeBatchCommand : IAcadCommand
 }
 
 /// <summary>SDP 方法表 #43-52 — 批A/B 十条（M5-#33——薄桥占位对齐 Registry；真执行在壳 CadOps）</summary>
+/// <summary>M5-#24 — new_doc（薄桥占位——真执行在壳 CadOps）</summary>
+public sealed class NewDocCommand : IAcadCommand
+{
+    public string Name => "new_doc";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+
 public sealed class EraseEntityCommand : IAcadCommand
 {
     public string Name => "erase_entity";

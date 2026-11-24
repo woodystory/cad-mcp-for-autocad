@@ -54,6 +54,7 @@ public class SdpRegistryAlignmentTests
         "acad_resume_batch",
         "acad_batch_execute",
         "acad_erase_entity",
+        "acad_new_doc",
         "acad_create_layer",
         "acad_delete_layer",
         "acad_save_doc",

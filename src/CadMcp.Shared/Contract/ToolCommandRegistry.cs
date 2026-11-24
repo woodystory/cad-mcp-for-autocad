@@ -51,6 +51,7 @@ public static class ToolCommandRegistry
         ["acad_resume_batch"] = "resume_batch",
         ["acad_batch_execute"] = "batch_execute",
         ["acad_erase_entity"] = "erase_entity",
+        ["acad_new_doc"] = "new_doc",
         ["acad_create_layer"] = "create_layer",
         ["acad_delete_layer"] = "delete_layer",
         ["acad_save_doc"] = "save_doc",

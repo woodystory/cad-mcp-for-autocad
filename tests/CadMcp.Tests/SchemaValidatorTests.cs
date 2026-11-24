@@ -7,7 +7,7 @@ namespace CadMcp.Tests;
 public class SchemaValidatorTests
 {
     [Fact]
-    public void All_53_Commands_Have_Schema_Registered()
+    public void All_54_Commands_Have_Schema_Registered()
     {
         // 方法表 42 条逐一注册（§7.3.0 登记表权威值）
         var expected = new[] {
@@ -26,7 +26,7 @@ public class SchemaValidatorTests
             Assert.True(ParamSchemas.All.ContainsKey(cmd), $"缺 schema 注册：{cmd}");
         // 42 池 + batch_execute（M3.1 编排命令——薄桥校验用，非 LLM 工具池成员）
         // 53 池（43 + 批A/B 十条新命令——M5 #31/33）+ batch_execute 编排（M3.1——薄桥校验用）
-        Assert.Equal(53, ParamSchemas.All.Count);
+        Assert.Equal(54, ParamSchemas.All.Count);
     }
 
     [Fact]
