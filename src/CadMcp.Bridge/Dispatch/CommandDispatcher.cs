@@ -140,18 +140,11 @@ public sealed class CommandDispatcher
                                 var cur = Execution.BatchExecutor.CurrentPausedById(bid);
                                 if (cur is not null) cur.SharedTxn = tx;
                                 // M5-#39 防切图校验：暂停时写活动图指纹（§6.2 设计）
-                                // rr 顶层无 _target（batch result 结构=Execute 原始返回）——从 raw JSON 解析
-                                if (rr.TryGetValue("raw", out var rawObj))
-                                {
-                                    try
-                                    {
-                                        var rawJson = rawObj?.ToString() ?? "";
-                                        var parsed = System.Text.Json.JsonDocument.Parse(rawJson).RootElement;
-                                        if (parsed.TryGetProperty("result", out var resEl) && resEl.TryGetProperty("_target", out var tgtEl) && tgtEl.TryGetProperty("document_id", out var docIdEl))
-                                            cur.DocumentId = docIdEl.GetString();
-                                    }
-                                    catch { /* 解析失败不阻塞暂停流程 */ }
-                                }
+                                // #40 修（三轮）：batch paused 的 result 无 _target（raw 里也没有）——
+                                // 直接调 _target_stamp 取当前活动图指纹（本分支在主线程 Invoke 内——CadOp 可达）
+                                var stampNow = _ctx.CadOp("_target_stamp", new Dictionary<string, object>()) as Dictionary<string, object>;
+                                if (stampNow is not null && stampNow.TryGetValue("document_id", out var docIdObj))
+                                    cur.DocumentId = docIdObj?.ToString();
                             }
                             return result;
                         },
