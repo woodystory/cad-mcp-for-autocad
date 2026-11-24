@@ -153,11 +153,53 @@ public sealed class CommandDispatcher
                     {
                         resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "BATCH_ALREADY_RESOLVED", Message = "无暂停中的批量或 batch_id 不匹配", Recovery = "使用 paused 回执中的 batch_id" } };
                     }
-                    else
+                    else if (decision == "skip" && _ctx.ProxyCommand is not null)
+                            {
+                            // #31⑦ skip 代理版（MainChannelDead 块内可达——原分支在块外不可达）
+
+                            // #4 ③跳过语义（COM 代理版）：失败项跳过——剩余项逐个走代理执行（含 _target 捕获）                            // #31⑦：先 Rollback 悬挂共享事务（同 rollback——清崩溃源）
+                            // #31⑦：先 Rollback 悬挂共享事务（同 rollback——清崩溃源）
+
+                            var done = new List<Dictionary<string, object>>();
+                            var failList = new List<Dictionary<string, object>>();
+                            foreach (var op in paused.RemainingOps)
+                            {
+                                var cmd2 = op.TryGetValue("cmd", out var cc) ? cc?.ToString() ?? "" : "";
+                                var p2 = op.TryGetValue("params", out var pp) && pp is System.Text.Json.JsonElement je2
+                                    ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(je2.GetRawText()) ?? new Dictionary<string, object>()
+                                    : op.TryGetValue("params", out var p3) && p3 is Dictionary<string, object> pd ? pd : new Dictionary<string, object>();
+                                try
+                                {
+                                    var pJson = System.Text.Json.JsonSerializer.Serialize(p2);
+                                    var respJson = _ctx.ProxyCommand(cmd2, pJson);
+                                    var d2 = System.Text.Json.JsonDocument.Parse(respJson);
+                                    var rr2 = new Dictionary<string, object>();
+                                    foreach (var prop in d2.RootElement.EnumerateObject()) rr2[prop.Name] = prop.Value.Clone();
+                                    done.Add(new Dictionary<string, object> { ["cmd"] = cmd2, ["status"] = "ok", ["result"] = rr2 });
+                                }
+                                catch (Exception ex3)
+                                {
+                                    failList.Add(new Dictionary<string, object> { ["cmd"] = cmd2, ["status"] = "failed", ["error"] = ex3.Message });
+                                }
+                            }
+                            Execution.BatchExecutor.ResolvePaused(batchId);
+                            resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "skip", ["completed"] = done.Count, ["failed"] = failList.Count, ["results"] = done, ["failures"] = failList, ["note"] = $"跳过失败项——剩余 {done.Count + failList.Count} 项已逐个经 COM 代理执行完成" } };
+                            }
+                            else
                     {
                         if (CadOpContext.MainChannelDead && _ctx.ProxyCommand is not null)
                         {
-                            // #1 通道选择：主线程队列已证死 → COM 代理删除式回退（逐 handle 一次代理调用）
+                            // #31⑦ 修复：COM 代理分支按 decision 分派（原先硬编码 rollback——stop/skip 被丢弃）
+                            if (decision == "stop")
+                            {
+                                // #31⑦ 架构修正终版（11:35 取证）：外层事务在 paused 返回时已 Commit——已完成项已固化——
+                                // stop 语义天然达成（保留=不擦除）——剩余项放弃——无悬挂事务（SharedTxn=null 已清）
+                                Execution.BatchExecutor.ResolvePaused(batchId);
+                                resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["kept"] = paused.CompletedHandles.Count, ["remaining_dropped"] = paused.RemainingOps.Count, ["note"] = $"停止完成——已完成 {paused.CompletedHandles.Count} 项保留（已固化），剩余 {paused.RemainingOps.Count} 项放弃" } };
+                                goto __resume_done;
+                            }
+                            // decision == "rollback"（默认）：COM 代理删除式回退（逐 handle 一次代理调用）
+                            // #31⑦：先 Rollback 悬挂共享事务（rollback 分支同防崩溃源）
                             var erased = new List<string>();
                             var failed = new List<string>();
                             foreach (var h in paused.CompletedHandles)
@@ -171,6 +213,7 @@ public sealed class CommandDispatcher
                             }
                             resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = erased.Count, ["failed_erase"] = failed, ["note"] = $"删除式回退完成（COM 代理通道）——已擦除 {erased.Count}/{paused.CompletedHandles.Count} 项", ["verify_hint"] = "query_entities 核对" } };
                             Execution.BatchExecutor.ResolvePaused(batchId);   // B2.3 自查修复：代理回退后清态（幂等保证——重复 rollback 走 BATCH_ALREADY_RESOLVED）
+                            __resume_done: ;
                         }
                         else if (decision == "skip" && _ctx.ProxyCommand is not null)
                         {
@@ -231,8 +274,9 @@ public sealed class CommandDispatcher
                                     var erDict = (Dictionary<string, object>)eraseResult;
                                     return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = ((List<string>)erDict["erased"]).Count, ["failed_erase"] = erDict["failed_erase"], ["note"] = $"删除式回退完成——已擦除本批 {((List<string>)erDict["erased"]).Count}/{paused.CompletedHandles.Count} 项产物（handle 精确·独立事务）", ["verify_hint"] = "query_entities 核对（产物 handle 应全部消失）" };
                                 case "stop":
-                                    txn?.GetType().GetMethod("Commit")?.Invoke(txn, null);   // 停止=已成功项保留
-                                    return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["note"] = $"已 Commit——保留已完成 {paused.CompletedCount} 项；剩余 {paused.RemainingOps.Count} 项丢弃" };
+                                    // #31⑦ 架构修正（12:08 崩溃实锤）：外层 Invoke 的 tx 已在 paused 返回时 Commit——
+                                    // 已完成项已固化——"保留"=不再操作事务（反射 Commit 死事务=0xc0000005 崩溃源根除）
+                                    return (object)new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["note"] = $"停止完成——已完成 {paused.CompletedCount} 项保留（外层事务已固化）；剩余 {paused.RemainingOps.Count} 项丢弃" };
                                 default:
                                     throw new InvalidOperationException($"决策 {decision} 跨请求续跑需薄桥内存 runner 直通——当前版本占位");
                             }
@@ -348,5 +392,6 @@ public sealed class CommandDispatcher
     {
         // 路径脱敏占位：result 中含本地路径字段时替换（M2.3 实现完整规则）
         return resp;
-    }
+    }                            // #31⑦：先 Rollback 悬挂共享事务（防 GC 访问死原生对象——0xc0000005 崩溃源）
+
 }

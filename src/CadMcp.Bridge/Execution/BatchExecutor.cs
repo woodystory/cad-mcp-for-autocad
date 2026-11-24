@@ -119,7 +119,11 @@ public sealed class BatchExecutor
                     RemainingOps = ops.Skip(i + 1).ToList(),
                     FailedItem = new Dictionary<string, object> { ["index"] = i, ["cmd"] = cmd, ["params"] = p, ["error"] = ex.Message },
                     CompletedCount = i,
-                    SharedTxnPending = true,
+                    // M5-#31⑦ 架构修正（11:19 语义纠正+11:35 取证）：外层 Invoke 的 tx 在 Execute 返回 paused 时
+                    // 已 Commit（using-commit 语义）——已完成项已固化——"事务保持打开"从未真正发生——
+                    // 存 SharedTxn=存死事务引用（resume 反射操作它=0xc0000005 崩溃源）——诚实标记+清除
+                    SharedTxnPending = false,
+                    SharedTxn = null,
                     CompletedHandles = new List<string>(_currentHandles),
                 };
                 _paused[pb.BatchId] = pb;
