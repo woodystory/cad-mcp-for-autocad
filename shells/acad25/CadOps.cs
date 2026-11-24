@@ -981,20 +981,30 @@ private static object ListTextStyles(Dictionary<string, object> p)
         ent.Erase();
         return new Dictionary<string, object> { ["handle"] = handle, ["erased"] = true };
     }
-        /// <summary>M5 批A-2 新建图层（存在即报错——与 set_layer_props 严格边界）</summary>
+        /// <summary>M5 #34 修复：新建图层改独立事务（事务内新建 LayerTableRecord+Add 死锁——#34 实锤；且存在即报错边界不变）</summary>
         private static object CreateLayer(Dictionary<string, object> p)
         {
-            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
             var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
             var db = Application.DocumentManager.MdiActiveDocument!.Database;
-            var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
-            if (lt.Has(name)) throw new InvalidOperationException($"层 {name} 已存在——新建请用其他名称（set_layer_props 改既有层）");
-            var ltr = new LayerTableRecord { Name = name };
-            var ltrId = lt.Add(ltr);
-            tr.GetObject(ltrId, OpenMode.ForWrite);
+            // 预检（独立事务外——只读）
+            using (var trPre = db.TransactionManager.StartTransaction())
+            {
+                var ltPre = (LayerTable)trPre.GetObject(db.LayerTableId, OpenMode.ForRead);
+                if (ltPre.Has(name)) throw new InvalidOperationException($"层 {name} 已存在——新建请用其他名称（set_layer_props 改既有层）");
+                trPre.Commit();
+            }
             var color = 7;
             if (p.TryGetValue("color", out var col)) color = Convert.ToInt32(((System.Text.Json.JsonElement)col).GetDouble());
-            ltr.Color = Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci, (short)color);
+            // 独立事务（非共享 TopTransaction——#34 死锁规避）+ AddNewlyCreatedDBObject 注册
+            using (var tr = db.TransactionManager.StartTransaction())
+            {
+                var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForWrite);
+                var ltr = new LayerTableRecord { Name = name };
+                ltr.Color = Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci, (short)color);
+                var ltrId = lt.Add(ltr);
+                tr.AddNewlyCreatedDBObject(ltr, true);
+                tr.Commit();
+            }
             return new Dictionary<string, object> { ["name"] = name, ["created"] = true, ["color"] = color };
         }
 
