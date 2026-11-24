@@ -177,9 +177,9 @@
     },
     {
       "name": "intersect_with",
-      "description": "Find intersections between two entities",
+      "description": "Block-scope intersection test: target point falls within a block's extents (M4-G3 semantics)",
       "required_params": [
-        "handle",
+        "block_name",
         "target"
       ]
     },
@@ -287,7 +287,7 @@
       "name": "set_layer_props",
       "description": "Modify layer properties (color/frozen)",
       "required_params": [
-        "layer"
+        "name"
       ]
     },
     {
