@@ -174,6 +174,7 @@ private static Dictionary<string, object> EntitySummary(Transaction tr, Entity e
     return new Dictionary<string, object>
     {
         ["handle"] = ent.Handle.ToString(),
+        ["color"] = ent.Color.ColorIndex,
         ["type"] = ent.GetType().Name,
         ["layer"] = ent.Layer,
         ["space"] = ent.OwnerId.IsNull ? "?" : (tr.GetObject(ent.OwnerId, OpenMode.ForRead) is BlockTableRecord b ? (b.Name == "*Model_Space" ? "model" : b.Name) : "?"),
@@ -690,8 +691,37 @@ private static object ListTextStyles(Dictionary<string, object> p)
         bt.UpgradeOpen();
         var id = bt.Add(btr);
         tr.AddNewlyCreatedDBObject(btr, true);
+        // M5-#31⑥ 修（15:44）：entities 参数挂块成员——Clone→Layer="0"→AppendEntity（原实现静默忽略=空块）
+        var entityHandles = p.TryGetValue("entities", out var ev) && ev is System.Text.Json.JsonElement ee
+            ? ee.EnumerateArray().Select(x => x.GetString()!).Where(s => !string.IsNullOrEmpty(s)).ToList()
+            : new List<string>();
+        var members = 0; var skipped = new List<string>();
+        var blockOrigin = Autodesk.AutoCAD.Geometry.Point3d.Origin;
+        foreach (var h in entityHandles)
+        {
+            try
+            {
+                var srcEnt = FindByHandle(tr, db, h);
+                if (srcEnt is null) { skipped.Add(h + ":未找到"); continue; }
+                var src = (Entity)srcEnt;
+                // v1.0 简化：块基点=首成员位置（Clone 后平移到原点——相对坐标 v1.1 细化）
+                if (members == 0)
+                {
+                    try { blockOrigin = src.GeometricExtents.MinPoint; } catch { }
+                }
+                var clone = (Entity)src.Clone();
+                clone.Layer = "0";
+                var v = src.GeometricExtents.MinPoint - blockOrigin;
+                var disp = new Autodesk.AutoCAD.Geometry.Vector3d(-v.X, -v.Y, -v.Z);
+                clone.TransformBy(Autodesk.AutoCAD.Geometry.Matrix3d.Displacement(disp));
+                btr.AppendEntity(clone);
+                tr.AddNewlyCreatedDBObject(clone, true);
+                members++;
+            }
+            catch (Exception ex2) { skipped.Add(h + ":" + ex2.Message); }
+        }
         bt.DowngradeOpen();
-        return new Dictionary<string, object> { ["name"] = name, ["created"] = true };
+        return new Dictionary<string, object> { ["name"] = name, ["created"] = true, ["members"] = members, ["skipped"] = skipped };
     }
 
     private static object InsertBlock(Dictionary<string, object> p)
