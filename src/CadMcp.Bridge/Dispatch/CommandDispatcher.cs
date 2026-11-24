@@ -145,6 +145,8 @@ public sealed class CommandDispatcher
                                 var stampNow = _ctx.CadOp("_target_stamp", new Dictionary<string, object>()) as Dictionary<string, object>;
                                 if (stampNow is not null && stampNow.TryGetValue("document_id", out var docIdObj))
                                     cur.DocumentId = docIdObj?.ToString();
+                                // M5-#41 诊断：暂停回执带写入指纹（验证 DocumentId 写入是否生效）
+                                bb["paused_doc_id"] = cur.DocumentId ?? "(写入失败:null)";
                             }
                             return result;
                         },
@@ -158,8 +160,25 @@ public sealed class CommandDispatcher
                     // M5-#39 防切图校验（独立 if——DOCUMENT_CHANGED 硬拦；同图则继续走下方决策链）
                     if (paused is not null && !string.IsNullOrEmpty(paused.DocumentId))
                     {
-                        var curStamp = _ctx.CadOp("_target_stamp", new Dictionary<string, object>()) as Dictionary<string, object>;
-                        var curDocId = curStamp is not null && curStamp.TryGetValue("document_id", out var cdv) ? cdv?.ToString() : null;
+                        // M5-#41 修：_target_stamp 需活动事务（暂停态无事务→throw"无活动事务"）——
+                        // 改用 get_doc_info（C 族读——无事务依赖）
+                        var curStamp = _ctx.CadOp("get_doc_info", new Dictionary<string, object>()) as Dictionary<string, object>;
+                        string? curDocId = null;
+                        if (curStamp is not null)
+                        {
+                            // M5-#41 修 v3：GetDocInfo 返回键=name（doc.Name 全路径——与 DocumentId 同源）
+                            if (curStamp.TryGetValue("name", out var nmv)) curDocId = nmv?.ToString();
+                            else if (curStamp.TryGetValue("raw", out var rawS))
+                            {
+                                try
+                                {
+                                    var pEl = System.Text.Json.JsonDocument.Parse(rawS?.ToString() ?? "{}").RootElement;
+                                    if (pEl.TryGetProperty("result", out var rEl) && rEl.TryGetProperty("data", out var dEl) && dEl.TryGetProperty("name", out var nmEl))
+                                        curDocId = nmEl.GetString();
+                                }
+                                catch { }
+                            }
+                        }
                         if (!string.IsNullOrEmpty(curDocId) && !string.Equals(curDocId, paused.DocumentId, StringComparison.OrdinalIgnoreCase))
                         {
                             resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "DOCUMENT_CHANGED", Message = $"暂停时图 {paused.DocumentId}，当前图 {curDocId}——切回后重发或确认改批", Recovery = "切回暂停时的活动图后重发 resume_batch" } };
