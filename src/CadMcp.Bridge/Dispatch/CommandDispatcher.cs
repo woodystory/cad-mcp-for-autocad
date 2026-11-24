@@ -388,6 +388,20 @@ public sealed class CommandDispatcher
                         targetStamp = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(tVal.ToString() ?? "{}");
                     resp = new McpResponse { Id = req.Id, Ok = true, Result = resultDict.TryGetValue("data", out var dVal) && dVal is Dictionary<string, object> dD ? dD : resultDict };
                 }
+                else if (req.Cmd == "health")
+                {
+                    // M5-#44 修：health 无活动文档时也要返回真值（空会话死锁链根除——
+                    // health 是 C 族读真值——不该被事务工厂的"无活动文档"throw 拦住）
+                    // 主线程执行（CAD API 铁律）但不进事务（无文档时事务工厂会 throw）
+                    var probe = _ctx.Executor.ExecuteOnMainThread<object>(() =>
+                        _ctx.CadOp("health", req.Params ?? new Dictionary<string, object>()));
+                    resp = new McpResponse
+                    {
+                        Id = req.Id,
+                        Ok = true,
+                        Result = probe is Dictionary<string, object> pd ? pd : new Dictionary<string, object> { ["raw"] = probe?.ToString() ?? "" }
+                    };
+                }
                 else
                 {
                 var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>
