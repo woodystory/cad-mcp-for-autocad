@@ -139,6 +139,9 @@ public sealed class CommandDispatcher
                                 bb["completed_handles"] = Execution.BatchExecutor.CurrentPausedById(bid)?.CompletedHandles ?? new List<string>();
                                 var cur = Execution.BatchExecutor.CurrentPausedById(bid);
                                 if (cur is not null) cur.SharedTxn = tx;
+                                // M5-#39 防切图校验：暂停时写活动图指纹（§6.2 设计）
+                                if (rr.TryGetValue("_target", out var tgtObj) && tgtObj is System.Text.Json.JsonElement tgtEl && tgtEl.TryGetProperty("document_id", out var docIdEl))
+                                    cur.DocumentId = docIdEl.GetString();
                             }
                             return result;
                         },
@@ -149,6 +152,17 @@ public sealed class CommandDispatcher
                     var batchId = req.Params!.TryGetValue("batch_id", out var bid) ? bid.ToString() ?? "" : "";
                     var decision = req.Params.TryGetValue("decision", out var dec) ? dec.ToString() ?? "" : "";
                     var paused = Execution.BatchExecutor.CurrentPausedById(batchId);
+                    // M5-#39 防切图校验（独立 if——DOCUMENT_CHANGED 硬拦；同图则继续走下方决策链）
+                    if (paused is not null && !string.IsNullOrEmpty(paused.DocumentId))
+                    {
+                        var curStamp = _ctx.CadOp("_target_stamp", new Dictionary<string, object>()) as Dictionary<string, object>;
+                        var curDocId = curStamp is not null && curStamp.TryGetValue("document_id", out var cdv) ? cdv?.ToString() : null;
+                        if (!string.IsNullOrEmpty(curDocId) && !string.Equals(curDocId, paused.DocumentId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "DOCUMENT_CHANGED", Message = $"暂停时图 {paused.DocumentId}，当前图 {curDocId}——切回后重发或确认改批", Recovery = "切回暂停时的活动图后重发 resume_batch" } };
+                            return resp;
+                        }
+                    }
                     if (paused is null)
                     {
                         resp = new McpResponse { Id = req.Id, Ok = false, Error = new McpError { Code = "BATCH_ALREADY_RESOLVED", Message = "无暂停中的批量或 batch_id 不匹配", Recovery = "使用 paused 回执中的 batch_id" } };
@@ -191,6 +205,15 @@ public sealed class CommandDispatcher
                             }
                             paused.SharedTxn = null;
                             paused.SharedTxnPending = false;
+                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
+                            var txnEndA = paused.SharedTxn;
+                            if (txnEndA is not null)
+                            {
+                                try { txnEndA.GetType().GetMethod("Abort")?.Invoke(txnEndA, null); }
+                                catch { try { txnEndA.GetType().GetMethod("Commit")?.Invoke(txnEndA, null); } catch { } }
+                            }
+                            paused.SharedTxn = null;
+                            paused.SharedTxnPending = false;
                             Execution.BatchExecutor.ResolvePaused(batchId);
                             resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "skip", ["completed"] = done.Count, ["failed"] = failList.Count, ["results"] = done, ["failures"] = failList, ["note"] = $"跳过失败项——剩余 {done.Count + failList.Count} 项已逐个经 COM 代理执行完成" } };
                             }
@@ -212,7 +235,16 @@ public sealed class CommandDispatcher
                             }
                             paused.SharedTxn = null;
                             paused.SharedTxnPending = false;
-                                Execution.BatchExecutor.ResolvePaused(batchId);
+                                // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
+                            var txnEndB = paused.SharedTxn;
+                            if (txnEndB is not null)
+                            {
+                                try { txnEndB.GetType().GetMethod("Abort")?.Invoke(txnEndB, null); }
+                                catch { try { txnEndB.GetType().GetMethod("Commit")?.Invoke(txnEndB, null); } catch { } }
+                            }
+                            paused.SharedTxn = null;
+                            paused.SharedTxnPending = false;
+                            Execution.BatchExecutor.ResolvePaused(batchId);
                                 resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "stop", ["kept"] = paused.CompletedHandles.Count, ["remaining_dropped"] = paused.RemainingOps.Count, ["note"] = $"停止完成——已完成 {paused.CompletedHandles.Count} 项保留（已固化），剩余 {paused.RemainingOps.Count} 项放弃" } };
                                 goto __resume_done;
                             }
@@ -236,6 +268,15 @@ public sealed class CommandDispatcher
                             {
                                 try { txnEnd3.GetType().GetMethod("Abort")?.Invoke(txnEnd3, null); }
                                 catch { try { txnEnd3.GetType().GetMethod("Commit")?.Invoke(txnEnd3, null); } catch { } }
+                            }
+                            paused.SharedTxn = null;
+                            paused.SharedTxnPending = false;
+                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
+                            var txnEndC = paused.SharedTxn;
+                            if (txnEndC is not null)
+                            {
+                                try { txnEndC.GetType().GetMethod("Abort")?.Invoke(txnEndC, null); }
+                                catch { try { txnEndC.GetType().GetMethod("Commit")?.Invoke(txnEndC, null); } catch { } }
                             }
                             paused.SharedTxn = null;
                             paused.SharedTxnPending = false;
@@ -273,6 +314,15 @@ public sealed class CommandDispatcher
                             {
                                 try { txnEnd4.GetType().GetMethod("Abort")?.Invoke(txnEnd4, null); }
                                 catch { try { txnEnd4.GetType().GetMethod("Commit")?.Invoke(txnEnd4, null); } catch { } }
+                            }
+                            paused.SharedTxn = null;
+                            paused.SharedTxnPending = false;
+                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
+                            var txnEndD = paused.SharedTxn;
+                            if (txnEndD is not null)
+                            {
+                                try { txnEndD.GetType().GetMethod("Abort")?.Invoke(txnEndD, null); }
+                                catch { try { txnEndD.GetType().GetMethod("Commit")?.Invoke(txnEndD, null); } catch { } }
                             }
                             paused.SharedTxn = null;
                             paused.SharedTxnPending = false;
