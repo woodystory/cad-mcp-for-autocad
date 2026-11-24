@@ -1022,7 +1022,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
             // 有实体引用检查（遍历模型空间 block table record）
             var bt2 = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
             var ms = (BlockTableRecord)tr.GetObject(bt2["*Model_Space"], OpenMode.ForRead);
-            var used = ms.Cast<Autodesk.AutoCAD.DatabaseServices.Entity>().Any(e => e.Layer == name);
+            var used = ms.OfType<Autodesk.AutoCAD.DatabaseServices.Entity>().Any(e => e.Layer == name);   // M5-#33 修：Cast→OfType（ProxyObject 非 Entity——InvalidCast）
             if (used) throw new InvalidOperationException($"层 {name} 仍有实体引用——不可删除（先清空或移动实体）");
             ltr.UpgradeOpen();
             ltr.Erase();
