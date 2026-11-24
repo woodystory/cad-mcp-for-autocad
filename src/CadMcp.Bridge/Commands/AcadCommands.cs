@@ -303,3 +303,55 @@ public sealed class ResumeBatchCommand : IAcadCommand
     public string Name => "resume_batch";
     public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M3.1 — SDP §7.1.3⑱⑳");
 }
+
+/// <summary>SDP 方法表 #43-52 — 批A/B 十条（M5-#33——薄桥占位对齐 Registry；真执行在壳 CadOps）</summary>
+public sealed class EraseEntityCommand : IAcadCommand
+{
+    public string Name => "erase_entity";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class CreateLayerCommand : IAcadCommand
+{
+    public string Name => "create_layer";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class DeleteLayerCommand : IAcadCommand
+{
+    public string Name => "delete_layer";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class SaveDocCommand : IAcadCommand
+{
+    public string Name => "save_doc";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class SaveAsDocCommand : IAcadCommand
+{
+    public string Name => "saveas_doc";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class OpenDocCommand : IAcadCommand
+{
+    public string Name => "open_doc";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class SetBlockAttrCommand : IAcadCommand
+{
+    public string Name => "set_block_attr";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class ModifyTextCommand : IAcadCommand
+{
+    public string Name => "modify_text";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class CopyEntityCommand : IAcadCommand
+{
+    public string Name => "copy_entity";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}
+public sealed class MoveEntityCommand : IAcadCommand
+{
+    public string Name => "move_entity";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M5 — 壳 CadOps.Execute 直通");
+}

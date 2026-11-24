@@ -8,9 +8,9 @@ namespace CadMcp.Tests;
 public class ToolCommandMapTests
 {
     [Fact]
-    public void Registry_Has_43_Entries()
+    public void Registry_Has_53_Entries()
     {
-        Assert.Equal(43, ToolCommandRegistry.All.Count);
+        Assert.Equal(53, ToolCommandRegistry.All.Count);
     }
 
     [Fact]

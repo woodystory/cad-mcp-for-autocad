@@ -53,6 +53,16 @@ public class SdpRegistryAlignmentTests
         "acad_zoom_to_entity",
         "acad_resume_batch",
         "acad_batch_execute",
+        "acad_erase_entity",
+        "acad_create_layer",
+        "acad_delete_layer",
+        "acad_save_doc",
+        "acad_saveas_doc",
+        "acad_open_doc",
+        "acad_set_block_attr",
+        "acad_modify_text",
+        "acad_copy_entity",
+        "acad_move_entity",
     ];
 
     [Fact]

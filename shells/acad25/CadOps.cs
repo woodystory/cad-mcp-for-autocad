@@ -47,6 +47,15 @@ public static class CadOps
             "set_layer_props" => SetLayerProps(p),
             "modify_entity" => ModifyEntity(p),
             "erase_entity" => EraseEntity(p),
+            "create_layer" => CreateLayer(p),
+            "delete_layer" => DeleteLayer(p),
+            "save_doc" => SaveDoc(p),
+            "saveas_doc" => SaveAsDoc(p),
+            "open_doc" => OpenDoc(p),
+            "set_block_attr" => SetBlockAttr(p),
+            "modify_text" => ModifyText(p),
+            "copy_entity" => CopyEntity(p),
+            "move_entity" => MoveEntity(p),
             "write_xdata" => WriteXData(p),
             "add_group" => AddGroup(p),
             "delete_group" => DeleteGroup(p),
@@ -972,5 +981,146 @@ private static object ListTextStyles(Dictionary<string, object> p)
         ent.Erase();
         return new Dictionary<string, object> { ["handle"] = handle, ["erased"] = true };
     }
+        /// <summary>M5 批A-2 新建图层（存在即报错——与 set_layer_props 严格边界）</summary>
+        private static object CreateLayer(Dictionary<string, object> p)
+        {
+            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+            var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+            var db = Application.DocumentManager.MdiActiveDocument!.Database;
+            var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+            if (lt.Has(name)) throw new InvalidOperationException($"层 {name} 已存在——新建请用其他名称（set_layer_props 改既有层）");
+            var ltr = new LayerTableRecord { Name = name };
+            var ltrId = lt.Add(ltr);
+            tr.GetObject(ltrId, OpenMode.ForWrite);
+            var color = 7;
+            if (p.TryGetValue("color", out var col)) color = Convert.ToInt32(((System.Text.Json.JsonElement)col).GetDouble());
+            ltr.Color = Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci, (short)color);
+            return new Dictionary<string, object> { ["name"] = name, ["created"] = true, ["color"] = color };
+        }
+
+        /// <summary>M5 批B-1 删除图层（空层才可删——有实体引用时报错）</summary>
+        private static object DeleteLayer(Dictionary<string, object> p)
+        {
+            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+            var name = ((System.Text.Json.JsonElement)p["name"]).GetString()!;
+            var db = Application.DocumentManager.MdiActiveDocument!.Database;
+            var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+            if (!lt.Has(name)) throw new InvalidOperationException($"层 {name} 不存在");
+            if (name == "0") throw new InvalidOperationException("图层 0 不可删除");
+            var ltr = (LayerTableRecord)tr.GetObject(lt[name], OpenMode.ForWrite);
+            var ltId = ltr.Id;
+            // 有实体引用检查（遍历模型空间 block table record）
+            var bt2 = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            var ms = (BlockTableRecord)tr.GetObject(bt2["*Model_Space"], OpenMode.ForRead);
+            var used = ms.Cast<Autodesk.AutoCAD.DatabaseServices.Entity>().Any(e => e.Layer == name);
+            if (used) throw new InvalidOperationException($"层 {name} 仍有实体引用——不可删除（先清空或移动实体）");
+            ltr.UpgradeOpen();
+            ltr.Erase();
+            return new Dictionary<string, object> { ["name"] = name, ["deleted"] = true };
+        }
+
+        /// <summary>M5 批A-3 保存当前文档</summary>
+        private static object SaveDoc(Dictionary<string, object> p)
+        {
+            var doc = Application.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("无活动文档");
+            lock (doc.Database)
+            {
+                doc.Database.SaveAs(doc.Name, true, DwgVersion.Current, doc.Database.SecurityParameters);
+            }
+            return new Dictionary<string, object> { ["saved"] = true, ["path"] = doc.Name };
+        }
+
+        /// <summary>M5 批B-2 另存为</summary>
+        private static object SaveAsDoc(Dictionary<string, object> p)
+        {
+            var doc = Application.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("无活动文档");
+            var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
+            lock (doc.Database)
+            {
+                doc.Database.SaveAs(path, true, DwgVersion.Current, doc.Database.SecurityParameters);
+            }
+            return new Dictionary<string, object> { ["saved_as"] = path };
+        }
+
+        /// <summary>M5 批B-3 打开文档（切换活动文档——多文档管理）</summary>
+        private static object OpenDoc(Dictionary<string, object> p)
+        {
+            var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
+            if (!System.IO.File.Exists(path)) throw new InvalidOperationException($"文件不存在: {path}");
+            var dm = Application.DocumentManager;
+            foreach (Autodesk.AutoCAD.ApplicationServices.Document d in dm)
+                if (string.Equals(d.Name, path, StringComparison.OrdinalIgnoreCase))
+                { dm.MdiActiveDocument = d; return new Dictionary<string, object> { ["opened_existing"] = true, ["document_id"] = path }; }
+            var nd = dm.Open(path, false);
+            dm.MdiActiveDocument = nd;
+            return new Dictionary<string, object> { ["opened"] = true, ["document_id"] = path };
+        }
+
+        /// <summary>M5 批B-4 改块属性值</summary>
+        private static object SetBlockAttr(Dictionary<string, object> p)
+        {
+            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+            var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+            var tag = ((System.Text.Json.JsonElement)p["tag"]).GetString()!;
+            var value = ((System.Text.Json.JsonElement)p["value"]).GetString()!;
+            var db = Application.DocumentManager.MdiActiveDocument!.Database;
+            var ent = FindByHandle(tr, db, handle) as BlockReference ?? throw new InvalidOperationException($"句柄 {handle} 非块引用或未找到");
+            var br = (BlockReference)ent;
+            var changed = false;
+            foreach (ObjectId aid in br.AttributeCollection)
+            {
+                var aref = (AttributeReference)tr.GetObject(aid, OpenMode.ForWrite);
+                if (string.Equals(aref.Tag, tag, StringComparison.OrdinalIgnoreCase))
+                { aref.TextString = value; changed = true; break; }
+            }
+            if (!changed) throw new InvalidOperationException($"块 {handle} 无属性 tag={tag}");
+            return new Dictionary<string, object> { ["handle"] = handle, ["tag"] = tag, ["value"] = value, ["changed"] = true };
+        }
+
+        /// <summary>M5 批B-5 改文字内容</summary>
+        private static object ModifyText(Dictionary<string, object> p)
+        {
+            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+            var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+            var text = ((System.Text.Json.JsonElement)p["text"]).GetString()!;
+            var db = Application.DocumentManager.MdiActiveDocument!.Database;
+            var ent = FindByHandle(tr, db, handle);
+            if (ent is DBText dt) { dt.UpgradeOpen(); dt.TextString = text; }
+            else if (ent is MText mt) { mt.UpgradeOpen(); mt.Contents = text; }
+            else throw new InvalidOperationException($"句柄 {handle} 非文字实体（DBText/MText）");
+            return new Dictionary<string, object> { ["handle"] = handle, ["text"] = text, ["changed"] = true };
+        }
+
+        /// <summary>M5 批B-6a 复制实体（基点+目标点）</summary>
+        private static object CopyEntity(Dictionary<string, object> p)
+        {
+            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+            var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+            var db = Application.DocumentManager.MdiActiveDocument!.Database;
+            var ent = (Entity)FindByHandle(tr, db, handle)!;
+            var dxv = GetDouble(p, "target", "x") - GetDouble(p, "base", "x");
+            var dy = GetDouble(p, "target", "y") - GetDouble(p, "base", "y");
+            var clone = (Entity)ent.Clone();
+            clone.TransformBy(Autodesk.AutoCAD.Geometry.Matrix3d.Displacement(new Autodesk.AutoCAD.Geometry.Vector3d(dxv, dy, 0)));
+            var bt3 = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            var ms = (BlockTableRecord)tr.GetObject(bt3["*Model_Space"], OpenMode.ForWrite);
+            var newId = ms.AppendEntity(clone);
+            tr.AddNewlyCreatedDBObject(clone, true);
+            return new Dictionary<string, object> { ["handle"] = clone.Handle.ToString(), ["source"] = handle, ["copied"] = true };
+        }
+
+        /// <summary>M5 批B-6b 移动实体（基点+目标点位移向量）</summary>
+        private static object MoveEntity(Dictionary<string, object> p)
+        {
+            var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+            var handle = ((System.Text.Json.JsonElement)p["handle"]).GetString()!;
+            var db = Application.DocumentManager.MdiActiveDocument!.Database;
+            var ent = (Entity)FindByHandle(tr, db, handle)!;
+            ent.UpgradeOpen();
+            var dxv = GetDouble(p, "target", "x") - GetDouble(p, "base", "x");
+            var dy = GetDouble(p, "target", "y") - GetDouble(p, "base", "y");
+            ent.TransformBy(Autodesk.AutoCAD.Geometry.Matrix3d.Displacement(new Autodesk.AutoCAD.Geometry.Vector3d(dxv, dy, 0)));
+            return new Dictionary<string, object> { ["handle"] = handle, ["moved"] = true };
+        }
 
 }

@@ -50,5 +50,15 @@ public static class ToolCommandRegistry
         ["acad_set_entity_visibility"] = "set_entity_visibility",
         ["acad_resume_batch"] = "resume_batch",
         ["acad_batch_execute"] = "batch_execute",
+        ["acad_erase_entity"] = "erase_entity",
+        ["acad_create_layer"] = "create_layer",
+        ["acad_delete_layer"] = "delete_layer",
+        ["acad_save_doc"] = "save_doc",
+        ["acad_saveas_doc"] = "saveas_doc",
+        ["acad_open_doc"] = "open_doc",
+        ["acad_set_block_attr"] = "set_block_attr",
+        ["acad_modify_text"] = "modify_text",
+        ["acad_copy_entity"] = "copy_entity",
+        ["acad_move_entity"] = "move_entity",
     };
 }

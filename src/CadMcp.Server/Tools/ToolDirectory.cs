@@ -22,7 +22,9 @@ public static class ToolDirectory
         "create_spline", "create_ellipse", "create_hatch", "create_text", "create_dimension",
         "create_block", "insert_block", "block_intersect", "set_layer_props", "modify_entity",
         "write_xdata", "add_group", "delete_group", "create_dwg", "create_dwg2",
-        "set_entity_visibility", "resume_batch",
+        "set_entity_visibility", "resume_batch", "erase_entity", "create_layer", "delete_layer",
+        "save_doc", "saveas_doc", "open_doc", "set_block_attr", "modify_text",
+        "copy_entity", "move_entity",
         "batch_execute",
     };
 
@@ -52,5 +54,5 @@ public static class ToolDirectory
     }
 
     /// <summary>tools/list 完整性（V2）：42 条可见</summary>
-    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 43; }
+    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 53; }
 }

@@ -184,6 +184,55 @@
       ]
     },
     {
+      "name": "erase_entity",
+      "description": "Erase an entity by handle",
+      "required_params": ["handle"]
+    },
+    {
+      "name": "create_layer",
+      "description": "Create a new layer (error if exists)",
+      "required_params": ["name"]
+    },
+    {
+      "name": "delete_layer",
+      "description": "Delete an empty layer (error if referenced)",
+      "required_params": ["name"]
+    },
+    {
+      "name": "save_doc",
+      "description": "Save current document"
+    },
+    {
+      "name": "saveas_doc",
+      "description": "Save current document as a new path",
+      "required_params": ["path"]
+    },
+    {
+      "name": "open_doc",
+      "description": "Open a document and make it active",
+      "required_params": ["path"]
+    },
+    {
+      "name": "set_block_attr",
+      "description": "Set a block attribute value by tag",
+      "required_params": ["handle", "tag", "value"]
+    },
+    {
+      "name": "modify_text",
+      "description": "Modify text content of DBText/MText entity",
+      "required_params": ["handle", "text"]
+    },
+    {
+      "name": "copy_entity",
+      "description": "Copy an entity with base point and target point",
+      "required_params": ["handle", "base", "target"]
+    },
+    {
+      "name": "move_entity",
+      "description": "Move an entity by base point and target point",
+      "required_params": ["handle", "base", "target"]
+    },
+    {
       "name": "list_blocks",
       "description": "List block table definitions"
     },
