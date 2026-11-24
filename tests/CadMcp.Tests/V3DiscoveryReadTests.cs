@@ -40,12 +40,21 @@ public class V3DiscoveryReadTests : IDisposable
     public void TryRead_Missing_Required_Field_Returns_Parseable_But_Incomplete()
     {
         // 缺 token 字段——TryRead 返回文本，甄别器（M2.1 AuthToken）按字段核验拒——此处验证数据层不炸
-        var path = Path.Combine(_dir, "cad-mcp-bad.json");
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(path, """{"version":3,"pid":1}""");
-        var text = _d.TryRead(path);
-        Assert.NotNull(text);
-        var info = JsonSerializer.Deserialize<DiscoveryInfo>(text);
-        Assert.Equal("", info!.Token);       // 缺字段 → 默认空——M2.1 甄别器按空拒
+        // #26 同族修：写独立临时目录（真实 DiscoveryDir 与其他测试孤儿清理竞态——TryRead 接收任意路径）
+        var tmpDir = Path.Combine(Path.GetTempPath(), "cad-mcp-v3test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmpDir);
+        try
+        {
+            var path = Path.Combine(tmpDir, "cad-mcp-bad.json");
+            File.WriteAllText(path, """{"version":3,"pid":1}""");
+            var text = _d.TryRead(path);
+            Assert.NotNull(text);
+            var info = JsonSerializer.Deserialize<DiscoveryInfo>(text);
+            Assert.Equal("", info!.Token);       // 缺字段 → 默认空——M2.1 甄别器按空拒
+        }
+        finally
+        {
+            try { Directory.Delete(tmpDir, true); } catch { /* 清理尽力 */ }
+        }
     }
 }

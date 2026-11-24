@@ -65,6 +65,7 @@ public static class CadOps
             "read_dwg_offline" => ReadDwgOffline(p),
             "measure_distance" => MeasureDistance(p),
             "intersect_with" => IntersectWith(p),
+            "select_by_filter" => SelectByFilter(p),
             "point_in_poly" => PointInPoly(p),
             _ => throw new NotSupportedException($"命令 {cmd} 的真实现未就绪（M3.1）"),
         };
@@ -516,7 +517,50 @@ private static object ListTextStyles(Dictionary<string, object> p)
 
 
 
-    /// <summary>D0b（§9.3-#17）—— _target 自证戳：文档名+UTC+模型空间实体计数（事务内真值）</summary>
+            /// <summary>M5 #36 — select_by_filter（C 族只读：filter.entity_type 过滤+SetImpliedSelection 预选——v1.0 单键）</summary>
+        private static object SelectByFilter(Dictionary<string, object> p)
+        {
+            var doc = Application.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("无活动文档");
+            var db = doc.Database;
+            var filter = p.TryGetValue("filter", out var fv) && fv is System.Text.Json.JsonElement fe ? fe : default;
+            string? wantType = null;
+            if (filter.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                if (filter.TryGetProperty("entity_type", out var et))
+                    wantType = et.GetString();
+            }
+            var handles = new List<string>();
+            using (var tr = db.TransactionManager.StartTransaction())
+            {
+                var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                var ms = (BlockTableRecord)tr.GetObject(bt["*Model_Space"], OpenMode.ForRead);
+                foreach (var ent in ms.OfType<Autodesk.AutoCAD.DatabaseServices.Entity>())
+                {
+                    if (wantType is not null && !string.Equals(ent.GetType().Name, wantType, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    handles.Add(ent.Handle.ToString());
+                }
+                tr.Commit();
+            }
+            // 预选夹点（主线程安全——本方法在 Executor 队列内执行）
+            var imSel = new ObjectIdCollection();
+            using (var tr2 = db.TransactionManager.StartTransaction())
+            {
+                var bt2 = (BlockTable)tr2.GetObject(db.BlockTableId, OpenMode.ForRead);
+                var ms2 = (BlockTableRecord)tr2.GetObject(bt2["*Model_Space"], OpenMode.ForRead);
+                foreach (var ent in ms2.OfType<Autodesk.AutoCAD.DatabaseServices.Entity>())
+                {
+                    if (wantType is not null && !string.Equals(ent.GetType().Name, wantType, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    imSel.Add(ent.Id);
+                }
+                tr2.Commit();
+            }
+            doc.Editor.SetImpliedSelection(imSel.Cast<ObjectId>().ToArray());   // #36：签名=ObjectId[]
+            return new Dictionary<string, object> { ["selected"] = handles.Count, ["handles"] = handles, ["filter"] = new Dictionary<string, object> { ["entity_type"] = wantType ?? "" }, ["mode"] = "implied_selection" };
+        }
+
+        /// <summary>D0b（§9.3-#17）—— _target 自证戳：文档名+UTC+模型空间实体计数（事务内真值）</summary>
     private static object TargetStamp(Dictionary<string, object> p)
     {
         var doc = Application.DocumentManager.MdiActiveDocument!;
