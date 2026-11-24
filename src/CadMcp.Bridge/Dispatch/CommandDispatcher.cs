@@ -197,15 +197,6 @@ public sealed class CommandDispatcher
                                 }
                             }
                             // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
-                            var txnEnd1 = paused.SharedTxn;
-                            if (txnEnd1 is not null)
-                            {
-                                try { txnEnd1.GetType().GetMethod("Abort")?.Invoke(txnEnd1, null); }
-                                catch { try { txnEnd1.GetType().GetMethod("Commit")?.Invoke(txnEnd1, null); } catch { } }
-                            }
-                            paused.SharedTxn = null;
-                            paused.SharedTxnPending = false;
-                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
                             var txnEndA = paused.SharedTxn;
                             if (txnEndA is not null)
                             {
@@ -226,15 +217,6 @@ public sealed class CommandDispatcher
                             {
                                 // #31⑦ 架构修正终版（11:35 取证）：外层事务在 paused 返回时已 Commit——已完成项已固化——
                                 // stop 语义天然达成（保留=不擦除）——剩余项放弃——无悬挂事务（SharedTxn=null 已清）
-                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
-                            var txnEnd2 = paused.SharedTxn;
-                            if (txnEnd2 is not null)
-                            {
-                                try { txnEnd2.GetType().GetMethod("Abort")?.Invoke(txnEnd2, null); }
-                                catch { try { txnEnd2.GetType().GetMethod("Commit")?.Invoke(txnEnd2, null); } catch { } }
-                            }
-                            paused.SharedTxn = null;
-                            paused.SharedTxnPending = false;
                                 // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
                             var txnEndB = paused.SharedTxn;
                             if (txnEndB is not null)
@@ -262,15 +244,6 @@ public sealed class CommandDispatcher
                                 catch (Exception ex2) { failed.Add($"{h}:{ex2.Message}"); }
                             }
                             resp = new McpResponse { Id = req.Id, Ok = true, Result = new Dictionary<string, object> { ["batch_id"] = batchId, ["decision"] = "rollback", ["erased"] = erased.Count, ["failed_erase"] = failed, ["note"] = $"删除式回退完成（COM 代理通道）——已擦除 {erased.Count}/{paused.CompletedHandles.Count} 项", ["verify_hint"] = "query_entities 核对" } };
-                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
-                            var txnEnd3 = paused.SharedTxn;
-                            if (txnEnd3 is not null)
-                            {
-                                try { txnEnd3.GetType().GetMethod("Abort")?.Invoke(txnEnd3, null); }
-                                catch { try { txnEnd3.GetType().GetMethod("Commit")?.Invoke(txnEnd3, null); } catch { } }
-                            }
-                            paused.SharedTxn = null;
-                            paused.SharedTxnPending = false;
                             // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
                             var txnEndC = paused.SharedTxn;
                             if (txnEndC is not null)
@@ -308,15 +281,6 @@ public sealed class CommandDispatcher
                                     failList.Add(new Dictionary<string, object> { ["cmd"] = cmd2, ["status"] = "failed", ["error"] = ex3.Message });
                                 }
                             }
-                            // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
-                            var txnEnd4 = paused.SharedTxn;
-                            if (txnEnd4 is not null)
-                            {
-                                try { txnEnd4.GetType().GetMethod("Abort")?.Invoke(txnEnd4, null); }
-                                catch { try { txnEnd4.GetType().GetMethod("Commit")?.Invoke(txnEnd4, null); } catch { } }
-                            }
-                            paused.SharedTxn = null;
-                            paused.SharedTxnPending = false;
                             // M5-#38：SharedTxn 显式收尾（防句柄泄漏——外层已 Commit 场景=无操作）
                             var txnEndD = paused.SharedTxn;
                             if (txnEndD is not null)
