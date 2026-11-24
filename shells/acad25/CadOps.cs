@@ -1096,10 +1096,19 @@ private static object ListTextStyles(Dictionary<string, object> p)
         private static object SaveDoc(Dictionary<string, object> p)
         {
             var doc = Application.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("无活动文档");
-            lock (doc.Database)
+            // M5-#39 修：SaveAs 在 Invoker 文档锁内再 lock(db) 触发"Operation is not valid"——
+            // 且异常与落盘结果不一致（SaveAs 实际成功）——改为：落盘时间戳核验为准+去内层 lock
+            var fi = new System.IO.FileInfo(doc.Name);
+            var before = fi.Exists ? fi.LastWriteTimeUtc : System.DateTime.MinValue;
+            Exception? saveErr = null;
+            try
             {
                 doc.Database.SaveAs(doc.Name, true, DwgVersion.Current, doc.Database.SecurityParameters);
             }
+            catch (Exception ex) { saveErr = ex; }
+            var fi2 = new System.IO.FileInfo(doc.Name);
+            var savedOk = fi2.Exists && fi2.LastWriteTimeUtc > before;
+            if (!savedOk && saveErr is not null) throw saveErr;   // 真失败才抛
             return new Dictionary<string, object> { ["saved"] = true, ["path"] = doc.Name };
         }
 
