@@ -281,7 +281,9 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var db = doc.Database;
         var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
         var layer = p.TryGetValue("layer", out var l) ? ((System.Text.Json.JsonElement)l).GetString() : null;
-        var type = p.TryGetValue("type", out var t) ? ((System.Text.Json.JsonElement)t).GetString() : null;
+        string? wantType = null;
+            if (p.TryGetValue("entity_type", out var etv)) wantType = ((System.Text.Json.JsonElement)etv).GetString();
+            else if (p.TryGetValue("type", out var tv)) wantType = ((System.Text.Json.JsonElement)tv).GetString();   // M5-#37 修：entity_type（MCP schema）优先，type 兼容
         var limit = p.TryGetValue("limit", out var lim) ? ((System.Text.Json.JsonElement)lim).GetInt32() : 50;
         if (limit > 500) limit = 500;                                    // ⑰ 钳制上限
         var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
@@ -292,7 +294,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
             if (items.Count >= limit) break;
             var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
             if (layer is not null && !ent.Layer.Equals(layer, StringComparison.OrdinalIgnoreCase)) continue;
-            if (type is not null && !ent.GetType().Name.Equals(type, StringComparison.OrdinalIgnoreCase)) continue;
+            if (wantType is not null && !ent.GetType().Name.Equals(wantType, StringComparison.OrdinalIgnoreCase)) continue;
             items.Add(EntitySummary(tr, ent));
         }
         return new Dictionary<string, object> { ["entities"] = items, ["count"] = items.Count, ["limit"] = limit };
@@ -519,44 +521,31 @@ private static object ListTextStyles(Dictionary<string, object> p)
 
             /// <summary>M5 #36 — select_by_filter（C 族只读：filter.entity_type 过滤+SetImpliedSelection 预选——v1.0 单键）</summary>
         private static object SelectByFilter(Dictionary<string, object> p)
-        {
+            {
             var doc = Application.DocumentManager.MdiActiveDocument ?? throw new InvalidOperationException("无活动文档");
             var db = doc.Database;
             var filter = p.TryGetValue("filter", out var fv) && fv is System.Text.Json.JsonElement fe ? fe : default;
             string? wantType = null;
-            if (filter.ValueKind == System.Text.Json.JsonValueKind.Object)
-            {
-                if (filter.TryGetProperty("entity_type", out var et))
-                    wantType = et.GetString();
-            }
+            if (filter.ValueKind == System.Text.Json.JsonValueKind.Object && filter.TryGetProperty("entity_type", out var et))
+                wantType = et.GetString();
             var handles = new List<string>();
+            var imSel = new ObjectIdCollection();
+            // M5-#37 修（14:49 用户定位）：BlockTableRecord 枚举器 Current=ObjectId 非实体——OfType<Entity> 按 CLR 过滤 ObjectId 恒 0——
+            // 正确写法=foreach ObjectId + GetObject 解引用（单循环合一：收集 handles+预选 imSel）
             using (var tr = db.TransactionManager.StartTransaction())
             {
                 var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 var ms = (BlockTableRecord)tr.GetObject(bt["*Model_Space"], OpenMode.ForRead);
-                foreach (var ent in ms.OfType<Autodesk.AutoCAD.DatabaseServices.Entity>())
+                foreach (ObjectId id in ms)
                 {
-                    if (wantType is not null && !string.Equals(ent.GetType().Name, wantType, StringComparison.OrdinalIgnoreCase))
-                        continue;
+                    var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
+                    if (wantType is not null && !string.Equals(ent.GetType().Name, wantType, StringComparison.OrdinalIgnoreCase)) continue;
                     handles.Add(ent.Handle.ToString());
+                    imSel.Add(id);
                 }
                 tr.Commit();
             }
-            // 预选夹点（主线程安全——本方法在 Executor 队列内执行）
-            var imSel = new ObjectIdCollection();
-            using (var tr2 = db.TransactionManager.StartTransaction())
-            {
-                var bt2 = (BlockTable)tr2.GetObject(db.BlockTableId, OpenMode.ForRead);
-                var ms2 = (BlockTableRecord)tr2.GetObject(bt2["*Model_Space"], OpenMode.ForRead);
-                foreach (var ent in ms2.OfType<Autodesk.AutoCAD.DatabaseServices.Entity>())
-                {
-                    if (wantType is not null && !string.Equals(ent.GetType().Name, wantType, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    imSel.Add(ent.Id);
-                }
-                tr2.Commit();
-            }
-            doc.Editor.SetImpliedSelection(imSel.Cast<ObjectId>().ToArray());   // #36：签名=ObjectId[]
+            doc.Editor.SetImpliedSelection(imSel.Cast<ObjectId>().ToArray());
             return new Dictionary<string, object> { ["selected"] = handles.Count, ["handles"] = handles, ["filter"] = new Dictionary<string, object> { ["entity_type"] = wantType ?? "" }, ["mode"] = "implied_selection" };
         }
 
