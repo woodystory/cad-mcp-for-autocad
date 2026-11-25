@@ -1,14 +1,27 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AssemblyName>acad25</AssemblyName>
     <AcadCADDir Condition="'$(AcadCADDir)' == ''">D://Program Files\AutoDesk\AutoCAD 2025</AcadCADDir>
   </PropertyGroup>
 
+  <!--
+    【单文件合并】M5-#21c（2026-11-25 VM 实测）
+    AutoCAD 的 bundle autoloader 走 AssemblyDependencyResolver，按 acad25.deps.json 严格解析依赖；
+    手动 NETLOAD 走 LoadFrom 的同目录探测。deps 解析一旦不认，整个模块被静默丢弃（无弹框、无报错）。
+    做法：把 Bridge / Shared 的源码直接编进 acad25.dll —— bundle 里只剩一个程序集，从根上消除解析环节。
+    两者均无第三方 NuGet 依赖，可安全内联。
+  -->
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CadMcp.Bridge\CadMcp.Bridge.csproj" />
+    <Compile Include="..\..\src\CadMcp.Shared\**\*.cs"
+             Exclude="..\..\src\CadMcp.Shared\bin\**;..\..\src\CadMcp.Shared\obj\**"
+             LinkBase="Merged\Shared" />
+    <Compile Include="..\..\src\CadMcp.Bridge\**\*.cs"
+             Exclude="..\..\src\CadMcp.Bridge\bin\**;..\..\src\CadMcp.Bridge\obj\**"
+             LinkBase="Merged\Bridge" />
   </ItemGroup>
 
   <ItemGroup>

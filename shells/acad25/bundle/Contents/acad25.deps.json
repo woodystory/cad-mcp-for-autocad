@@ -7,46 +7,14 @@
   "targets": {
     ".NETCoreApp,Version=v8.0": {
       "acad25/1.0.0": {
-        "dependencies": {
-          "CadMcp.Bridge": "1.0.0"
-        },
         "runtime": {
           "acad25.dll": {}
-        }
-      },
-      "CadMcp.Bridge/1.0.0": {
-        "dependencies": {
-          "CadMcp.Shared": "1.0.0"
-        },
-        "runtime": {
-          "CadMcp.Bridge.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
-      },
-      "CadMcp.Shared/1.0.0": {
-        "runtime": {
-          "CadMcp.Shared.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
         }
       }
     }
   },
   "libraries": {
     "acad25/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
-    },
-    "CadMcp.Bridge/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
-    },
-    "CadMcp.Shared/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
