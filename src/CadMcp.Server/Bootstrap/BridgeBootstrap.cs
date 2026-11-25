@@ -141,6 +141,9 @@ public static class BridgeBootstrap
 
         if (!needInstall && !needUpgrade)
         {
+            // 版本已是最新，但仍做一次幂等清理：历史升级（如 0.1.1 三程序集 → 0.1.2 单文件）留下的
+            // 陈旧文件需要被自愈掉，否则会一直躺在目标目录里。
+            PruneStaleFiles(sourceDir, TargetDir);
             LastResult = new BootstrapResult("Skip", sourceVersion, targetVersion, null, null);
             return LastResult;
         }
@@ -150,6 +153,7 @@ public static class BridgeBootstrap
         {
             Directory.CreateDirectory(TargetDir);
             CopyDirectory(sourceDir, TargetDir, overwrite: true);
+            PruneStaleFiles(sourceDir, TargetDir);  // 升级后清掉源目录已不存在的旧文件
             WritePackageContents(TargetDir);   // 关键：覆盖掉可能被 DLP 加密的 XML，保证 AutoCAD 能解析
             LastResult = new BootstrapResult(action, sourceVersion, targetVersion, null, null);
             return LastResult;
@@ -196,5 +200,51 @@ public static class BridgeBootstrap
             File.Copy(file, Path.Combine(dst, Path.GetFileName(file)), overwrite);
         foreach (var dir in Directory.GetDirectories(src))
             CopyDirectory(dir, Path.Combine(dst, Path.GetFileName(dir)), overwrite);
+    }
+
+    /// <summary>
+    /// 按源目录白名单清理目标目录里的陈旧文件（幂等，每次 server 启动都可执行）。
+    ///
+    /// 背景：CopyDirectory 只覆盖不删除。0.1.1（acad25 + CadMcp.Bridge + CadMcp.Shared 三个 dll）
+    /// 升级到 0.1.2（三者合并为单个 acad25.dll）后，目标端会残留 CadMcp.Bridge.dll /
+    /// CadMcp.Shared.dll 及其 pdb，越升级越多。
+    ///
+    /// 安全约束：
+    /// ① 目标路径必须包含 "ApplicationPlugins" 才动手（防路径异常误删）；
+    /// ② 只删目标目录内部、且相对路径不在源白名单里的文件；
+    /// ③ 删除失败一律忽略——AutoCAD 运行时 dll 被锁属正常，下次启动会再清。
+    /// </summary>
+    private static void PruneStaleFiles(string sourceDir, string targetDir)
+    {
+        try
+        {
+            if (targetDir.IndexOf("ApplicationPlugins", StringComparison.OrdinalIgnoreCase) < 0) return;
+            if (!Directory.Exists(sourceDir) || !Directory.Exists(targetDir)) return;
+
+            var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories))
+                keep.Add(Path.GetRelativePath(sourceDir, f));
+
+            foreach (var f in Directory.GetFiles(targetDir, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(targetDir, f);
+                if (keep.Contains(rel)) continue;
+                // AutoCAD autoloader 自己的缓存文件以 # 开头（如 #AssemblyMappings），不碰
+                if (Path.GetFileName(f).StartsWith("#", StringComparison.Ordinal)) continue;
+                try { File.Delete(f); } catch { /* 被 CAD 占用——下次再清 */ }
+            }
+
+            // 自底向上删空目录（Contents 等仍有用，非空所以不会命中）
+            try
+            {
+                foreach (var d in Directory.GetDirectories(targetDir, "*", SearchOption.AllDirectories)
+                             .OrderByDescending(p => p.Length))
+                {
+                    if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+                }
+            }
+            catch { /* 目录删除失败不影响主流程 */ }
+        }
+        catch { /* 清理是尽力而为，任何异常都不能阻断安装 */ }
     }
 }
