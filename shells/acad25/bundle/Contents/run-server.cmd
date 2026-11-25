@@ -1,5 +1,16 @@
 @echo off
-rem CAD-MCP server Æô¶¯£¨stdio¡ª¡ªËŞÖ÷À­Æğºó×ß stdin/stdout£©
-rem M5-#25£ºB ÓÃÀı£¨»­Ïß/ÅúÁ¿Ğ´Èë£©ĞèÒªĞ´Ä£Ê½¡ª¡ªv1.0 ÓÃ»§³¡¾°Ä¬ÈÏ·Å¿ªÖ»¶ÁÕ¢
+rem CAD-MCP server stdio stdin/stdout
+rem M5-#21ï¼šè–„æ¡¥è‡ªæ£€åœ¨ server å¯åŠ¨æ—¶æ‰§è¡Œï¼ˆBundleBootstrapï¼‰â€”â€”æœ¬ cmd ä»…è´Ÿè´£æ‹‰èµ· server
+rem å‘å¸ƒç‰ˆï¼šç›¸å¯¹è·¯å¾„å¼•ç”¨ï¼ˆè¿æ¥å™¨åŒ…å†… server/ å­ç›®å½•â€”â€”ä¸ bundle åŒçº§ï¼‰
 set DWGMCP_READONLY=false
-"<local-path>"
+if exist "%~dp0..\..\server\CadMcp.Server.exe" (
+  "%~dp0..\..\server\CadMcp.Server.exe"
+) else (
+  rem å¼€å‘ç¯å¢ƒå›é€€ï¼ˆæœ¬æœºè°ƒè¯•ç”¨â€”â€”å‘å¸ƒåŒ…ä¸å«æ­¤è·¯å¾„ï¼‰
+  if exist "<local-path>" (
+    "<local-path>"
+  ) else (
+    echo [run-server] CadMcp.Server.exe not found 1>&2
+    exit /b 1
+  )
+)
