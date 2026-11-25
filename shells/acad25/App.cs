@@ -1,6 +1,11 @@
 using CadMcp.Bridge.Lifecycle;
 using Autodesk.AutoCAD.Runtime;
 
+// 【关键】AutoCAD 的 bundle autoloader 靠程序集级特性定位入口（反射扫描实现 IExtensionApplication 的类只在 NETLOAD 路径下有效）。
+// 缺这一行 → autoloader 认了 PackageContents 却认为"无入口"，静默跳过：无弹框、无报错、无 boot.log，但 Loaded 注册表键照写。
+// VM 实测 2026-11-25：加此特性前每次开机不加载，手动 NETLOAD 才加载。
+[assembly: Autodesk.AutoCAD.Runtime.ExtensionApplication(typeof(AcadShell.App))]
+
 namespace AcadShell;
 
 /// <summary>加载期探针——模块初始化/Initialize 全过程落盘（VM 实测诊断用，零依赖，可随包发布）</summary>

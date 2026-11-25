@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <ApplicationPackage SchemaVersion="1.0"
-    AppVersion="0.1.0" Name="CAD-MCP" Description="AutoCAD via MCP"
+    AppVersion="0.1.1" Name="CAD-MCP" Description="AutoCAD via MCP"
     ProductCode="{C436E145-D603-48FB-AC59-E1CE7CD8FA83}" AppNameSpace="urn:autodesk:Autodesk.AutoCAD.ApplicationModules.AddIn">
   <CompanyDetails Name="CAD-MCP Project" Email="woody0123@126.com"/>
   <Components Description="AutoCAD 2025/2026">
