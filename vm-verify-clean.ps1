@@ -64,8 +64,15 @@ $c1 = Get-ChildItem $rp -Filter "cad-mcp*" -ErrorAction SilentlyContinue
 Chk "Roaming\ApplicationPlugins has no cad-mcp*" (-not $c1) (($c1 | ForEach-Object { $_.Name }) -join "; ")
 
 $pf = "C:\Program Files\Autodesk\ApplicationPlugins"
-$c2 = Get-ChildItem $pf -Filter "*cad-mcp*" -ErrorAction SilentlyContinue
-Chk "ProgramFiles\ApplicationPlugins has no cad-mcp*" (-not $c2) (($c2 | ForEach-Object { $_.Name }) -join "; ")
+# NB: a ".disabled" suffix is inert (AutoCAD only loads *.bundle), so it is not a leftover.
+#     "AutoCAD-MCP-Server-2027.bundle.disabled" is an Autodesk-shipped stub, unrelated to this product.
+$c2all = @(Get-ChildItem $pf -Filter "*cad-mcp*" -ErrorAction SilentlyContinue)
+$c2 = @($c2all | Where-Object { $_.Name -notmatch "\.disabled$" })
+Chk "ProgramFiles\ApplicationPlugins has no active cad-mcp*" ($c2.Count -eq 0) (($c2 | ForEach-Object { $_.Name }) -join "; ")
+if ($c2all.Count -gt $c2.Count) {
+    Write-Host "  (info) disabled/inert, ignorable:"
+    @($c2all | Where-Object { $_.Name -match "\.disabled$" }) | ForEach-Object { Write-Host ("         " + $_.Name) }
+}
 
 Write-Host "  (info) active bundles still visible to AutoCAD:"
 $all = Get-ChildItem $rp, $pf -Filter "*.bundle" -ErrorAction SilentlyContinue
