@@ -60,7 +60,8 @@ public static class CadOps
             "add_group" => AddGroup(p),
             "delete_group" => DeleteGroup(p),
             "create_dwg" => CreateDwg(p),
-            "create_dwg2" => CreateDwg2(p),
+            "create_dwg2" => CreateDwg(p),   // M5-#23 合并：别名转发（template 兼容）
+            "new_doc" => NewDoc(p),
             "set_entity_visibility" => SetEntityVisibility(p),
             "read_dwg_offline" => ReadDwgOffline(p),
             "measure_distance" => MeasureDistance(p),
@@ -872,24 +873,53 @@ private static object ListTextStyles(Dictionary<string, object> p)
     // ==================== M3.1-D5 杂项 ====================
 
     private static object CreateDwg(Dictionary<string, object> p)
-    {
-        // create_dwg：新建空白 DWG 文件（不加入当前会话——存盘到指定路径）
-        // M4-G3 修：Database(false,true) 构造挂起（30s 超时实证）——改**当前文档文件克隆**（活动图未保存改动不入新文件——干净）
+        {
+        // M5-#23 修（合并拍板）：真空白语义——Database(true,false)+模板（默认 acad.dwt）——不再 File.Copy 克隆
+        // 且不依赖 MdiActiveDocument（无活动文档时仍可用——#23 空引用根除）
         var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
-        var srcDoc = Application.DocumentManager.MdiActiveDocument!.Name;
-        System.IO.File.Copy(srcDoc, path, overwrite: true);
-        return new Dictionary<string, object> { ["path"] = path, ["created"] = true, ["note"] = "当前文档文件克隆（最后保存状态）——v1.1 独立空白模板待收" };
-    }
-
-    private static object CreateDwg2(Dictionary<string, object> p)
-    {
-        // create_dwg2：基于模板新建
-        var path = ((System.Text.Json.JsonElement)p["path"]).GetString()!;
-        var template = p.TryGetValue("template", out var t) ? ((System.Text.Json.JsonElement)t).GetString()! : "acad.dwt";
+        var templateName = p.TryGetValue("template", out var t) ? ((System.Text.Json.JsonElement)t).GetString()! : "acad.dwt";
+        // M5-#23 修 v2：模板相对名解析为绝对路径（UserDataCache 优先——eFileNotFound 实测修复）
+        var template = templateName;
+        if (!System.IO.Path.IsPathRooted(template) && !System.IO.File.Exists(template))
+        {
+            var cand = System.IO.Path.Combine(
+                Application.DocumentManager.MdiActiveDocument is null ? "" : "",
+                template);
+            var userDataCache = System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(Application.DocumentManager?.GetType().Assembly.Location ?? "") ?? "",
+                "UserDataCache");
+            // 直接枚举已知位置（acad 2025 标准布局）
+            var known = new[]
+            {
+                System.IO.Path.Combine(@"D://Program Files//AutoDesk//AutoCAD 2025//UserDataCache//zh-cn//Template", templateName),
+                System.IO.Path.Combine(@"<local-path> 2025//R25.0//chs//Template", templateName),
+            };
+            template = known.FirstOrDefault(System.IO.File.Exists) ?? templateName;
+        }
         var db = new Database(true, false);
         db.ReadDwgFile(template, FileOpenMode.OpenForReadAndAllShare, true, null);
         db.SaveAs(path, DwgVersion.Current);
-        return new Dictionary<string, object> { ["path"] = path, ["template"] = template, ["created"] = true };
+        return new Dictionary<string, object> { ["path"] = path, ["created"] = true, ["template"] = template, ["base"] = "blank" };
+    }
+
+        /// <summary>M5-#24 — new_doc：会话内新建空白图（DocumentManager.Add——新图加入 MDI 并激活）</summary>
+        private static object NewDoc(Dictionary<string, object> p)
+                {
+        // M5-#24 修 v2（死锁）：SendStringToExecute 在 Invoke 事务内投递 NEW=当前文档在 Commit 前被排队关闭→卡死
+        // 修：事务 Commit 后由 Idle 队列消化投递的 NEW（CAD 原生行为——SendStringToExecute 入队，事务结束才执行）
+        var template = p.TryGetValue("template", out var t) ? ((System.Text.Json.JsonElement)t).GetString()! : null;
+        var cmd = template is null ? "_.NEW " : $"_.NEW \"{template}\" ";
+        var doc = Application.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+            return new Dictionary<string, object> { ["queued"] = false, ["error_hint"] = "无活动文档——请手动 Ctrl+N 或先开图" };
+        doc.SendStringToExecute(cmd, true, false, true);
+        return new Dictionary<string, object> { ["queued"] = true, ["note"] = "NEW 已入主线程队列（异步新建）", ["command"] = cmd.Trim() };
+    }
+
+    private static object CreateDwg2(Dictionary<string, object> p)
+        {
+        // M5-#23 合并：别名转发（实现合一——保留签名兼容）
+        return CreateDwg(p);
     }
 
     private static object SetEntityVisibility(Dictionary<string, object> p)

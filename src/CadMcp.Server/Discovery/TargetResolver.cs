@@ -7,11 +7,22 @@ public sealed class TargetResolver
 {
     private readonly string _discoveryDir;
 
-    public TargetResolver(string? discoveryDir = null)
+        /// <summary>M5-W1（家族隔离）：CADMCP_FAMILY 环境变量（浩辰=gstarsoft）→ 独立 discovery 目录；未设=默认（acad25 兼容）</summary>
+    private static string ResolveDefaultDiscoveryDir()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var family = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
+        var rootDir = string.IsNullOrEmpty(family)
+            ? Path.Combine(appData, "cad-mcp")
+            : Path.Combine(appData, $"cad-mcp-{family}");
+        return Path.Combine(rootDir, "discovery");
+    }
+
+public TargetResolver(string? discoveryDir = null)
     {
         // M5-#25 修：空串（cfg 默认"空=默认"注释语义）与 null 同归默认路径——DwgMcpConfig.DiscoveryDir="" 语义承诺兑现
         _discoveryDir = string.IsNullOrWhiteSpace(discoveryDir)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp", "discovery")
+            ? ResolveDefaultDiscoveryDir()
             : discoveryDir;
     }
 

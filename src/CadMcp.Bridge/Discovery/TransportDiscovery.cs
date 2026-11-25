@@ -9,13 +9,18 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
     private static readonly object Mutex = new();
     private DiscoveryInfo? _last;
 
-    /// <summary>发现文件目录：%LOCALAPPDATA%/cad-mcp</summary>
+    /// <summary>发现文件目录：%LOCALAPPDATA%/cad-mcp[-{family}]/discovery
+    /// M5-W1（家族隔离）：CADMCP_FAMILY 环境变量（浩辰壳设 gstarsoft）→ 独立目录；未设=默认（acad25 兼容）</summary>
     public static string DiscoveryDir
     {
         get
         {
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(appData, "cad-mcp", "discovery");   // SDP §7.1.4 产物表 #3：%LOCALAPPDATA%/cad-mcp/discovery/
+            var family = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
+            var rootDir = string.IsNullOrEmpty(family)
+                ? Path.Combine(appData, "cad-mcp")
+                : Path.Combine(appData, $"cad-mcp-{family}");
+            return Path.Combine(rootDir, "discovery");   // SDP §7.1.4 产物表 #3（家族参数化——W1）
         }
     }
 

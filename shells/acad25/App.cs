@@ -16,6 +16,8 @@ public class App : IExtensionApplication
     /// <summary>壳① — CAD 加载时六步真跑（两段式：先 Initialize 建真 Executor，再构造 cadCtx 注入 Dispatcher）</summary>
     public void Initialize()
     {
+        // M5-W1（家族隔离）：本壳家族标识——discovery 目录/管道名按家族隔离（浩辰壳设 gstarsoft）
+        Environment.SetEnvironmentVariable("CADMCP_FAMILY", "acad25");
         _app.Initialize(Token, idleScheduler: _idle);          // 六步：Executor 用真 Idle 重建
         _app.Invoker.SetIdleReattach(_idle.Reattach);          // #16 修复：事务边界后重挂 Idle
         // #1 COM 代理：主线程创建注册（Initialize 天然主线程——COM RCW 跨线程 marshal 前提）
