@@ -1,4 +1,7 @@
 using System.Xml.Linq;
+using Microsoft.Win32;
+
+#pragma warning disable CA1416
 
 namespace CadMcp.Server.Bootstrap;
 
@@ -54,6 +57,65 @@ public static class BridgeBootstrap
   </Components>
 </ApplicationPackage>
 """;
+
+    /// <summary>
+    /// M5-#21e — 写 AutoCAD 原生「应用程序自动加载」注册表（Applications\&lt;name&gt; + LOADCTRLS=2 + MANAGED=1）。
+    ///
+    /// 为什么需要这一层（2026-11-25 VM 实测结论）：
+    /// bundle 的 autoload 在 AutoCAD 2025 上不可靠——PackageContents.xml 合法、程序集入口特性齐全、
+    /// 压成单文件无依赖，autoloader 仍然只登记 Loaded 键而不加载模块（静默，无任何报错）。
+    /// 而 Applications 注册表走的是 Assembly.LoadFrom，与手动 NETLOAD 完全同一条路径，稳定生效。
+    /// 因此两条腿走路：bundle 负责分发元数据，注册表负责真正把它拉起来。
+    /// </summary>
+    public static string LastAutoLoadStatus { get; private set; } = "not-run";
+
+    public static bool EnsureAutoLoadRegistered()
+    {
+        try
+        {
+            var dll = Path.Combine(TargetDir, "Contents", "acad25.dll");
+            if (!File.Exists(dll)) { LastAutoLoadStatus = "dll missing"; return false; }
+
+            using var acad = Registry.CurrentUser.OpenSubKey(@"Software\Autodesk\AutoCAD", writable: false);
+            if (acad is null) { LastAutoLoadStatus = "no AutoCAD key"; return false; }
+
+            var count = 0;
+            var errors = new List<string>();
+            foreach (var verName in acad.GetSubKeyNames().Where(n => n.StartsWith("R", StringComparison.OrdinalIgnoreCase)))
+            {
+                using var ver = acad.OpenSubKey(verName);
+                if (ver is null) continue;
+                foreach (var prodName in ver.GetSubKeyNames().Where(n => n.StartsWith("ACAD-", StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        using var prod = ver.OpenSubKey(prodName, writable: true);
+                        using var apps = prod?.CreateSubKey("Applications");
+                        using var key = apps?.CreateSubKey("CadMcpBridge.Acad25");
+                        if (key is null) continue;
+
+                        key.SetValue("LOADER", dll, RegistryValueKind.String);
+                        key.SetValue("DESCRIPTION", "CAD-MCP Bridge", RegistryValueKind.String);
+                        key.SetValue("LOADCTRLS", 2, RegistryValueKind.DWord);   // 2 = AutoCAD 启动时加载
+                        key.SetValue("MANAGED", 1, RegistryValueKind.DWord);     // 1 = .NET 程序集
+                        count++;
+                    }
+                    catch (Exception ex) { errors.Add($"{verName}/{prodName}: {ex.Message}"); }
+                }
+            }
+
+            LastAutoLoadStatus = count > 0
+                ? $"registered {count} product(s)"
+                : "no ACAD-* product key found";
+            if (count == 0 && errors.Count > 0) LastAutoLoadStatus = string.Join(" | ", errors.Take(2));
+            return count > 0;
+        }
+        catch (Exception ex)
+        {
+            LastAutoLoadStatus = ex.Message;
+            return false;
+        }
+    }
 
     /// <summary>入口：server 启动首行调用（同步——本地复制 <100ms，启动期单线程窗口零并发问题）</summary>
     public static BootstrapResult EnsureBridgeInstalled()
