@@ -173,26 +173,32 @@ else {
                 }
             }
 
-            # E4. TRUSTEDPATHS - restore
+            # E4. TRUSTEDPATHS - restore (BOTH places: config-level + profile-level)
+            $varKeys = @()
+            $cfgVars = Join-Path $prod.PSPath "Variables"
+            if (Test-Path $cfgVars) { $varKeys += [pscustomobject]@{ Path = $cfgVars; Label = "config" } }
             $profRoot = Join-Path $prod.PSPath "Profiles"
             if (Test-Path $profRoot) {
                 Get-ChildItem $profRoot -ErrorAction SilentlyContinue | ForEach-Object {
                     $vp = Join-Path $_.PSPath "Variables"
-                    if (-not (Test-Path $vp)) { return }
-                    $vars = Get-ItemProperty $vp -ErrorAction SilentlyContinue
-                    $tp = $vars.TRUSTEDPATHS
-                    if ($tp -and $tp -match "ApplicationPlugins") {
-                        $kept = @($tp.Split(";") | Where-Object { $_.Trim() -ne "" -and $_.Trim() -notmatch "ApplicationPlugins" })
-                        $newTp = ($kept -join ";")
-                        Plan ("TRUSTEDPATHS [" + $_.PSChildName + "]:  '" + $tp + "'  ->  '" + $newTp + "'")
-                        if ($Execute) {
-                            if ($newTp -eq "") { Remove-ItemProperty $vp -Name "TRUSTEDPATHS" -Force -ErrorAction SilentlyContinue }
-                            else { Set-ItemProperty $vp -Name "TRUSTEDPATHS" -Value $newTp -Force }
-                            Done ("TRUSTEDPATHS restored for " + $_.PSChildName)
-                        }
-                    } else {
-                        Skip ("TRUSTEDPATHS already clean for " + $_.PSChildName + "  (value=" + $tp + ")")
+                    if (Test-Path $vp) { $varKeys += [pscustomobject]@{ Path = $vp; Label = ("profile " + $_.PSChildName) } }
+                }
+            }
+            foreach ($vk in $varKeys) {
+                $vars = Get-ItemProperty $vk.Path -ErrorAction SilentlyContinue
+                $tp = $vars.TRUSTEDPATHS
+                $label = $pname + " \ Variables(" + $vk.Label + ")"
+                if ($tp -and $tp -match "ApplicationPlugins") {
+                    $kept = @($tp.Split(";") | Where-Object { $_.Trim() -ne "" -and $_.Trim() -notmatch "ApplicationPlugins" })
+                    $newTp = ($kept -join ";")
+                    Plan ("TRUSTEDPATHS [" + $label + "]:  '" + $tp + "'  ->  '" + $newTp + "'")
+                    if ($Execute) {
+                        if ($newTp -eq "") { Remove-ItemProperty $vk.Path -Name "TRUSTEDPATHS" -Force -ErrorAction SilentlyContinue }
+                        else { Set-ItemProperty $vk.Path -Name "TRUSTEDPATHS" -Value $newTp -Force }
+                        Done ("TRUSTEDPATHS restored: " + $label)
                     }
+                } else {
+                    Skip ("TRUSTEDPATHS clean: " + $label + "  (value=" + $tp + ")")
                 }
             }
         }
