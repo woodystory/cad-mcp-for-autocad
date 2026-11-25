@@ -1,10 +1,10 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <ApplicationPackage SchemaVersion="1.0"
     AppVersion="0.1.0" Name="CAD-MCP" Description="AutoCAD via MCP"
-    ProductCode="{8F3A2C61-4E9B-4E44-9A7C-CADMCP202601}" AppNameSpace="urn:autodesk:Autodesk.AutoCAD.ApplicationModules.AddIn">
-  <CompanyDetails Name="CAD-MCP Project" Url="https://github.com/cad-mcp" Email="cad-mcp@example.com"/>
+    ProductCode="{C436E145-D603-48FB-AC59-E1CE7CD8FA83}" AppNameSpace="urn:autodesk:Autodesk.AutoCAD.ApplicationModules.AddIn">
+  <CompanyDetails Name="CAD-MCP Project" Email="woody0123@126.com"/>
   <Components Description="AutoCAD 2025/2026">
-    <RuntimeRequirements OS="Win64" Platform="AutoCAD" SeriesMin="R25.0" SeriesMax="R26.0"/>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD" SeriesMin="R25.0" SeriesMax="R27.0"/>
     <ComponentEntry AppName="CadMcpAcad25" ModuleName="./Contents/acad25.dll" AppType="NET" LoadOnCommandInvocation="False" LoadOnAutoCADStartup="True" LoadOnRequest="True"/>
   </Components>
 </ApplicationPackage>
