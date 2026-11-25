@@ -18,4 +18,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <Target Name="CopyBridgeBundle" AfterTargets="Publish">
+    <ItemGroup>
+      <BridgeFiles Include="$(MSBuildThisFileDirectory)..\..\shells\acad25\bundle\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BridgeFiles)" DestinationFiles="@(BridgeFiles->'$(PublishDir)bundle\%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
 </Project>

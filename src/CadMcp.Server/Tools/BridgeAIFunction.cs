@@ -66,7 +66,12 @@ public sealed class BridgeAIFunction : AIFunction
             // M5-#25 会话绑定：health 成功→记录 document_id/pid；写命令→senderFactory 注入 Owner
             if (_entry.BridgeCommand == "health")
             {
-                // health 结果在 senderFactory 内部解析（见 Factory）——此处仅透传
+                // M5-#21：health 回执注入薄桥自检状态（LLM 可见——Degraded 时带补救指引）
+                var lr = Bootstrap.BridgeBootstrap.LastResult;
+                if (lr is not null && lr.Action == "Degraded")
+                {
+                    args["bridge_bootstrap"] = lr.Summary;
+                }
             }
 
             var sender = _senderFactory();

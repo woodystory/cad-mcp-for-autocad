@@ -17,7 +17,7 @@ public static class FailureMatrix
         ["DOCUMENT_UNCONFIRMED"] = "活动图未确认——先 acad_get_doc_info 确认当前图再写",
         ["DOCUMENT_CHANGED"] = "文档已切换——预期/观察值见 error 细节，重绑后重试",
         ["AMBIGUOUS_TARGET"] = "多实例并存——按候选列表指定 pid:<N> 或 year:<YYYY>",
-        ["TARGET_NOT_FOUND"] = "无运行实例——启动 AutoCAD 2025 并确认薄桥加载",
+        ["TARGET_NOT_FOUND"] = "无运行实例——启动 AutoCAD 2025 并确认薄桥加载" + BridgeStatusSuffix(),
         ["SERVER_BUSY"] = "8 并发已满——稍后重试安全（无排队无抢占，第 9 并发即时拒）",
         ["EXECUTION_ERROR"] = "执行失败——文档状态已回滚（UNDO 零痕迹），检查参数后重试",
         ["POLICY_READONLY"] = "只读模式拒绝写命令——C 用例期正常行为；需要写请切换配置（readonly=false）或用只读替代",
@@ -31,4 +31,13 @@ public static class FailureMatrix
         => All.TryGetValue(errorCode, out var text)
             ? text
             : "未知错误——先 acad_health 查实例状态，再决策重试或重绑";
+
+    /// <summary>M5-#21——薄桥自检状态附加（LastResult.Degraded 时 LLM 可见失败原因+补救）</summary>
+    private static string BridgeStatusSuffix()
+    {
+        var lr = Bootstrap.BridgeBootstrap.LastResult;
+        if (lr is null || lr.Action is "Skip" or "Installed" or "Upgraded")
+            return string.Empty;
+        return $"。薄桥自检：{lr.Summary}";
+    }
 }

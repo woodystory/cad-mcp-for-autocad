@@ -20,7 +20,7 @@
     },
     {
       "name": "batch_execute",
-      "description": "Batch orchestration: run ops in shared transaction; hard-fail pauses with rollback/stop/skip options",
+      "description": "Batch orchestration: run ops in shared transaction; hard-fail pauses with rollback/stop/skip options. ⚠️ Host tool-call layer limits payload (~2 ops tested) — split large batches into multiple calls (≤2 ops each), or use batch_execute_file (v1.1). Server soft-limit: >500 ops returns warning",
       "required_params": [
         "ops"
       ]
@@ -187,6 +187,12 @@
       "name": "erase_entity",
       "description": "Erase an entity by handle",
       "required_params": ["handle"]
+    },
+    {
+      "name": "new_doc",
+      "description": "Create a new blank document in session (activated immediately)",
+      "required_params": [],
+      "optional_params": ["template"]
     },
     {
       "name": "create_layer",
