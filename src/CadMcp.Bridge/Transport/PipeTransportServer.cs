@@ -12,7 +12,7 @@ public static class LoopLog
         {
             lock (_lock)
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp");
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "cad-mcp-autocad");
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "loop.log"), $"{DateTime.Now:HH:mm:ss.fff} {msg}\n");
             }
@@ -58,7 +58,7 @@ public sealed class PipeTransportServer
         _frameHandler = frameHandler;
         if (_serverStream is null) throw new InvalidOperationException("管道未创建——先 CreateReserved");
         _shutdown = false;
-        _acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "cad-mcp-accept" };
+        _acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "cad-mcp-autocad-accept" };
         _acceptThread.Start();
         AcceptLoopStarted = true;
     }

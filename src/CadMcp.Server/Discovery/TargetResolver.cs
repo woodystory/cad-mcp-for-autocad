@@ -13,7 +13,7 @@ public sealed class TargetResolver
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var family = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
         var rootDir = string.IsNullOrEmpty(family)
-            ? Path.Combine(appData, "cad-mcp")
+            ? Path.Combine(appData, "cad-mcp-autocad")
             : Path.Combine(appData, $"cad-mcp-{family}");
         return Path.Combine(rootDir, "discovery");
     }
@@ -32,7 +32,7 @@ public TargetResolver(string? discoveryDir = null)
         var result = new List<DiscoveryInfo>();
         if (!Directory.Exists(_discoveryDir)) return result;
 
-        foreach (var file in Directory.GetFiles(_discoveryDir, "cad-mcp-*.json"))
+        foreach (var file in Directory.GetFiles(_discoveryDir, "cad-mcp-autocad-*.json"))
         {
             // ⑪ 孤儿清理前置：坏 JSON 直接删（解析失败=损坏残留）
             DiscoveryInfo? info;

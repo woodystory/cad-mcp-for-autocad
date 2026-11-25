@@ -31,7 +31,7 @@ public class EndToEndPipelineTests
     public void Pipeline_Nine_Scenarios_RoundTrip(string id, string frame, string expectedCode, string expectedMsgPart)
     {
         var app = NewApp();
-        var tok = app.Transport.PipeName!.Replace("cad-mcp-", "");
+        var tok = app.Transport.PipeName!.Replace("cad-mcp-autocad-", "");
         frame = frame.Replace("__TOK__", tok).Replace("__PID__", Environment.ProcessId.ToString());   // 注入动态 token+pid（三轮测试修复②）
         var respFrame = app.Transport.ProcessFrame(frame);      // 帧进→处理器→响应帧出
         Assert.NotNull(respFrame);
@@ -46,7 +46,7 @@ public class EndToEndPipelineTests
     public void Pipeline_Write_Without_Target()
     {
         var app = NewApp();
-        var tok = app.Transport.PipeName!.Replace("cad-mcp-", "");
+        var tok = app.Transport.PipeName!.Replace("cad-mcp-autocad-", "");
         var frame = """{"id":"d7","cmd":"create_line","auth_token":"__TOK__","params":{"p1":{"x":0,"y":0},"p2":{"x":1,"y":1}}}""".Replace("__TOK__", tok);
         var respFrame = app.Transport.ProcessFrame(frame);
         Assert.Contains("TARGET_UNCONFIRMED", respFrame);
@@ -56,7 +56,7 @@ public class EndToEndPipelineTests
     public void Pipeline_Invalid_Schema_Reason_Included()
     {
         var app = NewApp();
-        var tok = app.Transport.PipeName!.Replace("cad-mcp-", "");
+        var tok = app.Transport.PipeName!.Replace("cad-mcp-autocad-", "");
         var frame = """{"id":"d6","cmd":"create_line","auth_token":"__TOK__","params":{"p1":{"x":0,"y":0}}}""".Replace("__TOK__", tok);
         var respFrame = app.Transport.ProcessFrame(frame);
         Assert.Contains("INVALID_PARAMS", respFrame);

@@ -14,7 +14,7 @@ public class TransportDiscoveryTests : IDisposable
         Pid = 99999,
         ProcessStartUtc = DateTime.Parse("2026-11-19T08:00:00Z"),
         Transport = "pipe",
-        Endpoint = "cad-mcp-tok-test",
+        Endpoint = "cad-mcp-autocad-tok-test",
         AcadVersion = "2025",
     };
 
@@ -27,8 +27,8 @@ public class TransportDiscoveryTests : IDisposable
     public void Write_Creates_Both_Files_With_Full_Fields()
     {
         _d.Write(_info);
-        var perPid = Path.Combine(TransportDiscovery.DiscoveryDir, "cad-mcp-99999.json");
-        var alias = Path.Combine(TransportDiscovery.DiscoveryDir, $"cad-mcp-{DateTime.Now:yyyy}.json");
+        var perPid = Path.Combine(TransportDiscovery.DiscoveryDir, "cad-mcp-autocad-99999.json");
+        var alias = Path.Combine(TransportDiscovery.DiscoveryDir, $"cad-mcp-autocad-{DateTime.Now:yyyy}.json");
         Assert.True(File.Exists(perPid));
         Assert.True(File.Exists(alias));
         var json = File.ReadAllText(perPid);
@@ -49,7 +49,7 @@ public class TransportDiscoveryTests : IDisposable
     {
         _d.Write(_info);
         _d.RemoveSelf(99999, "tok-test");
-        Assert.False(File.Exists(Path.Combine(TransportDiscovery.DiscoveryDir, "cad-mcp-99999.json")));
+        Assert.False(File.Exists(Path.Combine(TransportDiscovery.DiscoveryDir, "cad-mcp-autocad-99999.json")));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class TransportDiscoveryTests : IDisposable
     {
         // 兄弟实例：同 pid 不同 token——不应被删
         _d.Write(_info);
-        var path = Path.Combine(TransportDiscovery.DiscoveryDir, "cad-mcp-99999.json");
+        var path = Path.Combine(TransportDiscovery.DiscoveryDir, "cad-mcp-autocad-99999.json");
         _d.RemoveSelf(99999, "OTHER-TOKEN");
         Assert.True(File.Exists(path));      // token 不匹配 → 不删
         _d.RemoveSelf(99999, "tok-test");    // 清理

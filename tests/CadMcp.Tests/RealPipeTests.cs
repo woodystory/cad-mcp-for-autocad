@@ -22,7 +22,7 @@ public class RealPipeTests
         var responses = new List<string>();
         var clientTask = Task.Run(async () =>
         {
-            await using var client = new System.IO.Pipes.NamedPipeClientStream(".", $"cad-mcp-{pipeName}",
+            await using var client = new System.IO.Pipes.NamedPipeClientStream(".", $"cad-mcp-autocad-{pipeName}",
                 System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
             await client.ConnectAsync(5000);     // 5s 连接超时
             var framing = new Framing();

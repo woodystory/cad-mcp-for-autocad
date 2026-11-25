@@ -28,7 +28,7 @@ public static class BridgeBootstrap
     /// <summary>目标位置（AutoCAD ApplicationPlugins 约定目录）</summary>
     public static string TargetDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Autodesk", "ApplicationPlugins", "cad-mcp.bundle");
+            "Autodesk", "ApplicationPlugins", "cad-mcp-autocad.bundle");
 
     /// <summary>入口：server 启动首行调用（同步——本地复制 <100ms，启动期单线程窗口零并发问题）</summary>
     public static BootstrapResult EnsureBridgeInstalled()

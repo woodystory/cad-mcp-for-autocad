@@ -6,11 +6,6 @@ set DWGMCP_READONLY=false
 if exist "%~dp0..\..\server\CadMcp.Server.exe" (
   "%~dp0..\..\server\CadMcp.Server.exe"
 ) else (
-  rem 开发环境回退（本机调试用——发布包不含此路径）
-  if exist "<local-path>" (
-    "<local-path>"
-  ) else (
-    echo [run-server] CadMcp.Server.exe not found 1>&2
-    exit /b 1
-  )
+  echo [run-server] CadMcp.Server.exe not found 1>&2
+  exit /b 1
 )

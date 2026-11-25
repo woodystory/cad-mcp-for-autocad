@@ -26,12 +26,12 @@ public class TargetResolverTests : IDisposable
     {
         Version = 3, Token = token, Pid = pid,
         ProcessStartUtc = DateTime.UtcNow,
-        Transport = "pipe", Endpoint = $"cad-mcp-{token}", AcadVersion = "acad25",
+        Transport = "pipe", Endpoint = $"cad-mcp-autocad-{token}", AcadVersion = "acad25",
     };
 
     private void Write(DiscoveryInfo info)
     {
-        File.WriteAllText(Path.Combine(_dir, $"cad-mcp-{info.Pid}.json"),
+        File.WriteAllText(Path.Combine(_dir, $"cad-mcp-autocad-{info.Pid}.json"),
             System.Text.Json.JsonSerializer.Serialize(info));
     }
 
@@ -116,9 +116,9 @@ public class TargetResolverTests : IDisposable
     [Fact]
     public void Bad_Json_File_Treated_As_Orphan()
     {
-        File.WriteAllText(Path.Combine(_dir, "cad-mcp-7777.json"), "{broken json");
+        File.WriteAllText(Path.Combine(_dir, "cad-mcp-autocad-7777.json"), "{broken json");
         _resolver.ListAvailable();
-        Assert.False(File.Exists(Path.Combine(_dir, "cad-mcp-7777.json")));
+        Assert.False(File.Exists(Path.Combine(_dir, "cad-mcp-autocad-7777.json")));
     }
 
     [Fact]

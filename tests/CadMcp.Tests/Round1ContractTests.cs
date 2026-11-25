@@ -12,11 +12,11 @@ public class Round1ContractTests
     [Fact]
     public void C1_Legal_Frame_RoundTrip()
     {
-        var frame = JsonSerializer.Serialize(new { id = "t1", cmd = "health", auth_token = "cad-mcp-acad25", @params = new { } });
+        var frame = JsonSerializer.Serialize(new { id = "t1", cmd = "health", auth_token = "cad-mcp-autocad-acad25", @params = new { } });
         var doc = JsonDocument.Parse(frame).RootElement;
         Assert.Equal("t1", doc.GetProperty("id").GetString());
         Assert.Equal("health", doc.GetProperty("cmd").GetString());
-        Assert.Equal("cad-mcp-acad25", doc.GetProperty("auth_token").GetString());
+        Assert.Equal("cad-mcp-autocad-acad25", doc.GetProperty("auth_token").GetString());
     }
 
     [Fact]

@@ -11,7 +11,7 @@ public class PluginClientTests
     {
         // ⑱ 满即拒语义锚点：第 9 并发即时 SERVER_BUSY（不排队）——真并发验证在真机联调（管道实际派单）
         // 本模拟层验证：PluginClient 构造+闸初始态（8 位可用）
-        var client = new PluginClient("nonexistent-pipe-test", "cad-mcp-acad25");
+        var client = new PluginClient("nonexistent-pipe-test", "cad-mcp-autocad-acad25");
         Assert.NotNull(client);
     }
 }

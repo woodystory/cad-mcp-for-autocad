@@ -15,7 +15,7 @@ public class V3CompatibilityTests
           "pid": 4321,
           "process_start_utc": "2026-11-19T08:00:00Z",
           "transport": "pipe",
-          "endpoint": "cad-mcp-0123456789abcdef"
+          "endpoint": "cad-mcp-autocad-0123456789abcdef"
         }
         """;
 

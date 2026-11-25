@@ -39,7 +39,7 @@ public sealed class AcadApp
         var commandCount = BuildCommandTable();
         Dispatcher = new CommandDispatcher(BuildCommandDictionary(), token, cadCtx);
         Steps.Add($"step4-commands:{commandCount}");
-        Transport.CreateReserved($"cad-mcp-{token}");
+        Transport.CreateReserved($"cad-mcp-autocad-{token}");
         Transport.StartAcceptLoop(frame => EnvelopeCodec.SerializeResponse(Dispatcher.Dispatch(frame)));
         Steps.Add("step5-transport");
         if (!Transport.Created) throw new InvalidOperationException("六步序违例：⑥ 发现发布先于 ⑤ 建管道——门牌先挂会致 server 扑空");
@@ -50,7 +50,7 @@ public sealed class AcadApp
             Pid = fakePid ?? Environment.ProcessId,
             ProcessStartUtc = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime(),
             Transport = "pipe",
-            Endpoint = $"cad-mcp-{token}",
+            Endpoint = $"cad-mcp-autocad-{token}",
             AcadVersion = "2025",
         });
         Steps.Add("step6-discovery");

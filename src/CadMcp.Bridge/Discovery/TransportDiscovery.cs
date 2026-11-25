@@ -9,7 +9,7 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
     private static readonly object Mutex = new();
     private DiscoveryInfo? _last;
 
-    /// <summary>发现文件目录：%LOCALAPPDATA%/cad-mcp[-{family}]/discovery
+    /// <summary>发现文件目录：%LOCALAPPDATA%/cad-mcp-autocad[-{family}]/discovery
     /// M5-W1（家族隔离）：CADMCP_FAMILY 环境变量（浩辰壳设 gstarsoft）→ 独立目录；未设=默认（acad25 兼容）</summary>
     public static string DiscoveryDir
     {
@@ -18,14 +18,14 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var family = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
             var rootDir = string.IsNullOrEmpty(family)
-                ? Path.Combine(appData, "cad-mcp")
+                ? Path.Combine(appData, "cad-mcp-autocad")
                 : Path.Combine(appData, $"cad-mcp-{family}");
             return Path.Combine(rootDir, "discovery");   // SDP §7.1.4 产物表 #3（家族参数化——W1）
         }
     }
 
-    private static string PerPidPath(int pid) => Path.Combine(DiscoveryDir, $"cad-mcp-{pid}.json");
-    private static string YearAliasPath() => Path.Combine(DiscoveryDir, $"cad-mcp-{DateTime.Now:yyyy}.json");
+    private static string PerPidPath(int pid) => Path.Combine(DiscoveryDir, $"cad-mcp-autocad-{pid}.json");
+    private static string YearAliasPath() => Path.Combine(DiscoveryDir, $"cad-mcp-autocad-{DateTime.Now:yyyy}.json");
 
     /// <summary>薄桥④ 两份原子写：tmp+Replace（防半写）——mutex 串行化（⑤ 多实例协调）</summary>
     public void Write(DiscoveryInfo info)
@@ -64,13 +64,13 @@ public sealed class TransportDiscovery : IDiscoveryPublisher
         }
     }
 
-    /// <summary>M1.7 实测补——清理测试残留（token 以 tok- 开头的 per-pid 文件；生产 token 前缀 cad-mcp- 不受影响）</summary>
+    /// <summary>M1.7 实测补——清理测试残留（token 以 tok- 开头的 per-pid 文件；生产 discovery 文件名前缀（cad-mcp-autocad-）不受影响）</summary>
     public static int RemoveTestArtifacts()
     {
         var removed = 0;
         var dir = DiscoveryDir;
         if (!Directory.Exists(dir)) return 0;
-        foreach (var f in Directory.GetFiles(dir, "cad-mcp-*.json"))
+        foreach (var f in Directory.GetFiles(dir, "cad-mcp-autocad-*.json"))
         {
             try
             {
