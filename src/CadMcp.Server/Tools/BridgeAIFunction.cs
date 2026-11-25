@@ -72,6 +72,13 @@ public sealed class BridgeAIFunction : AIFunction
                 {
                     args["bridge_bootstrap"] = lr.Summary;
                 }
+
+                // M5-#21b：信任路径未就绪时一并告知（Deferred/NoProfile/Failed——否则用户只会看到"连接不上"）
+                var tr = Bootstrap.BridgeTrust.LastResult;
+                if (tr is not null && !tr.IsOk)
+                {
+                    args["bridge_trust"] = tr.Summary;
+                }
             }
 
             var sender = _senderFactory();

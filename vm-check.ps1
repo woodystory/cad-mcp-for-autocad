@@ -6,6 +6,37 @@ function Line($t) {
     Write-Host ("=" * 70)
 }
 
+Line "0b) AutoCAD SECURELOAD / TRUSTEDPATHS (why unsigned dll gets blocked)"
+try {
+    $acadRoot = "HKCU:\Software\Autodesk\AutoCAD"
+    if (Test-Path $acadRoot) {
+        $found = $false
+        Get-ChildItem $acadRoot -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match "^R\d" } | ForEach-Object {
+            $ver = $_.PSChildName
+            Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match "^ACAD-" } | ForEach-Object {
+                $profRoot = Join-Path $_.PSPath "Profiles"
+                if (Test-Path $profRoot) {
+                    Get-ChildItem $profRoot -ErrorAction SilentlyContinue | ForEach-Object {
+                        $vpath = Join-Path $_.PSPath "Variables"
+                        if (Test-Path $vpath) {
+                            $found = $true
+                            $vars = Get-ItemProperty $vpath -ErrorAction SilentlyContinue
+                            $sl = $vars.SECURELOAD
+                            $tp = $vars.TRUSTEDPATHS
+                            Write-Host ("  " + $ver + " / " + $_.PSChildName + "   SECURELOAD=" + $sl)
+                            Write-Host ("      TRUSTEDPATHS=" + $tp)
+                            if ($tp -and $tp -notmatch "ApplicationPlugins") {
+                                Write-Host "      [!] ApplicationPlugins NOT in TRUSTEDPATHS -> unsigned acad25.dll gets blocked at load"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (-not $found) { Write-Host "  [?] no Profiles\*\Variables found under HKCU AutoCAD keys" }
+    } else { Write-Host "  [?] HKCU:\Software\Autodesk\AutoCAD not found" }
+} catch { Write-Host ("  [?] read failed: " + $_.Exception.Message) }
+
 Line "1) AutoCAD process"
 $acad = Get-Process acad -ErrorAction SilentlyContinue
 if ($acad) {
