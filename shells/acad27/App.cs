@@ -51,7 +51,8 @@ public class App : IExtensionApplication
             Environment.SetEnvironmentVariable("CADMCP_FAMILY", "acad25");   // 同家族共享 discovery 目录（多版本靠 PID 隔离）
             BootDiag.Log($"③[2027] family set -> {CadMcp.Bridge.Discovery.TransportDiscovery.DiscoveryDir}");
 
-            _app.Initialize(Token, idleScheduler: _idle, productYear: "2027");   // #48：壳声明产品年（health/discovery 回执如实报版本）          // 六步：Executor 用真 Idle 重建
+            CadOps.ProductYear = "2027";   // #48：回执版本字段真源
+        _app.Initialize(Token, idleScheduler: _idle, productYear: "2027");   // #48：壳声明产品年（health/discovery 回执如实报版本）          // 六步：Executor 用真 Idle 重建
             BootDiag.Log($"④[2027] six-step done: {string.Join(",", _app.Steps)}");
 
             _app.Invoker.SetIdleReattach(_idle.Reattach);          // #16 修复：事务边界后重挂 Idle

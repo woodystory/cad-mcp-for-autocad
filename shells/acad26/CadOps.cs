@@ -8,6 +8,9 @@ namespace AcadShell;
 /// <summary>SDP §7.1.6 壳④ — 真 CadOp 回调（M1.7-D3）：create_line 画线（真事务内）</summary>
 public static class CadOps
 {
+
+    /// <summary>#48 多版本：壳注入产品年（2025/2026/2027）——App.Initialize 时赋值；未赋值兜底 2025</summary>
+    public static string ProductYear { get; set; } = "2025";
     /// <summary>CAD 操作路由（cmd → 真实现；M2.3/M3.1 逐条补齐）</summary>
     public static object Execute(string cmd, Dictionary<string, object> p)
     {
@@ -81,7 +84,7 @@ public static class CadOps
             ["ok"] = true,
             ["pid"] = Environment.ProcessId,
             ["document_id"] = doc?.Name ?? "(无活动文档)",
-            ["acad_version"] = "acad25",
+            ["acad_version"] = ProductYear,   // #48：如实报壳版本
         };
     }
 
@@ -194,7 +197,7 @@ private static object GetDocInfo(Dictionary<string, object> p)
     {
         ["name"] = doc.Name,
         ["path"] = "(见 name)",
-        ["acad_version"] = "acad25",
+        ["acad_version"] = ProductYear,   // #48：如实报壳版本
         ["extmin"] = new Dictionary<string, object> { ["x"] = db.Extmin.X, ["y"] = db.Extmin.Y },
         ["extmax"] = new Dictionary<string, object> { ["x"] = db.Extmax.X, ["y"] = db.Extmax.Y },
     };
@@ -888,11 +891,16 @@ private static object ListTextStyles(Dictionary<string, object> p)
             var userDataCache = System.IO.Path.Combine(
                 System.IO.Path.GetDirectoryName(Application.DocumentManager?.GetType().Assembly.Location ?? "") ?? "",
                 "UserDataCache");
-            // 直接枚举已知位置（acad 2025 标准布局）
+            // #48 多版本：从本程序集位置推导模板目录（acad 本体安装根下 UserDataCache/<lang>/Template）
+            // 旧实现硬编码 2025 安装路径+开发机用户名——2026/2027 上落空。
             var known = new[]
             {
-                System.IO.Path.Combine(@"D://Program Files//AutoDesk//AutoCAD 2025//UserDataCache//zh-cn//Template", templateName),
-                System.IO.Path.Combine(@"<local-path> 2025//R25.0//chs//Template", templateName),
+                System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(Application.DocumentManager?.GetType().Assembly.Location ?? "") ?? "",
+                    "UserDataCache", "zh-cn", "Template", templateName),
+                System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(Application.DocumentManager?.GetType().Assembly.Location ?? "") ?? "",
+                    "UserDataCache", "en-us", "Template", templateName),
             };
             template = known.FirstOrDefault(System.IO.File.Exists) ?? templateName;
         }
