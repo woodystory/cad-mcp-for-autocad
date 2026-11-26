@@ -69,13 +69,12 @@ public sealed class BridgeAIFunction : AIFunction
             }
             catch (Exception ex) when (ex.Message.Contains("TARGET_NOT_FOUND"))
             {
-                // #50 提示语送达——薄桥安装/信任状态直达 LLM（此前 Summary 被过滤/注入 args 双断链）：
-                // recovery 直接采用 Bootstrap 现成文案（Installed/Upgraded 含「请重启 AutoCAD 初始化建立连接」，
-                // Degraded 含失败原因+手动补救）；bridge_trust 兑现 SKILL.md「health 回执中的 bridge_trust」承诺。
+                // #50 提示语送达——薄桥安装/信任状态直达 LLM（此前 Summary 被过滤/注入 args 双断链）。
+                // 四态判定收口在 BridgeBootstrap.BuildTargetNotFoundRecovery（纯函数，可单测）；
+                // Skip 稳态 + trust 异常（用户实测场景：组件早装好、CAD 后开）→ 三步全序防 SECURELOAD 拦截。
                 var lr = Bootstrap.BridgeBootstrap.LastResult;
-                var recovery = lr is not null && lr.Action != "Skip"
-                    ? lr.Summary
-                    : "未发现运行中的 AutoCAD——请启动对应版本的 AutoCAD（本连接器支持 2025/2026/2027）";
+                var tr = Bootstrap.BridgeTrust.LastResult;
+                var recovery = Bootstrap.BridgeBootstrap.BuildTargetNotFoundRecovery(lr, tr);
                 var err = new Dictionary<string, object>
                 {
                     ["ok"] = false,
@@ -86,7 +85,6 @@ public sealed class BridgeAIFunction : AIFunction
                         ["recovery"] = recovery,
                     },
                 };
-                var tr = Bootstrap.BridgeTrust.LastResult;
                 if (tr is not null && !tr.IsOk) err["bridge_trust"] = tr.Summary;
                 return ValueTask.FromResult<object?>(err);
             }

@@ -145,7 +145,7 @@ public sealed class ResolveResult
     public static string BuildRecovery(string? error, int candidateCount) => error switch
     {
         "AMBIGUOUS_TARGET" => $"检测到 {candidateCount} 个运行中的 AutoCAD 实例——请指定目标: pid:<N>（候选 PID 见列表）或 year:<YYYY>；或关闭多余实例后重试",
-        "TARGET_NOT_FOUND" => "未发现运行中的 AutoCAD——请启动对应版本的 AutoCAD（本连接器支持 2025/2026/2027）；若无画布请 Ctrl+N 新建",
+        "TARGET_NOT_FOUND" => "未发现运行中的 AutoCAD——请启动对应版本的 AutoCAD（支持 2025/2026/2027）；若无画布请 Ctrl+N 新建；若 AutoCAD 已在运行请重启以加载连接器组件",
         _ => "",
     };
 }

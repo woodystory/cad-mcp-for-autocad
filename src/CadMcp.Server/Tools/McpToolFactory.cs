@@ -22,8 +22,9 @@ public static class McpToolFactory
         {
             var r = resolver.Resolve("latest");
             if (!r.Ok || r.Match is null)
-                throw new InvalidOperationException(
-                    $"TARGET_NOT_FOUND: 未发现 CAD 薄桥——{Discovery.ResolveResult.BuildRecovery(r.Error, r.Candidates.Count)}");
+                // #50：message 只报事实；恢复指引全权由 BridgeAIFunction catch 的 recovery 四态判定给出
+                //（此前拼接 BuildRecovery「请启动 AutoCAD」与 recovery「请重启」打架——用户实测混乱根源之二）
+                throw new InvalidOperationException("TARGET_NOT_FOUND: 未发现 CAD 薄桥（无运行实例且无加载记录）");
             // M5-#25 会话绑定注入：health 捕获的 document_id+pid → Owner（薄桥锁内复验消费）
             LoggedCall.TargetBindingOwner? owner = null;
             if (BridgeAIFunction.SessionBinding is { } sb)

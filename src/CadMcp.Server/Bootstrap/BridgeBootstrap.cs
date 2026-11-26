@@ -131,9 +131,28 @@ public static class BridgeBootstrap
         }
     }
 
-    /// <summary>#48：壳号 → 产品年（25→2025 / 26→2026 / 27→2027）</summary>
+    /// <summary>#50：壳号 → 产品年（25→2025 / 26→2026 / 27→2027）</summary>
     private static string GetProductYear(string shell) =>
         int.TryParse(shell, out var n) ? (2000 + n).ToString() : "unknown";
+
+    /// <summary>
+    /// #50 — TARGET_NOT_FOUND 的 recovery 文案四态判定（纯函数——BridgeAIFunction catch 消费，可单测）。
+    /// 关键洞察：TrustResult.Deferred 本身就是「server 启动（注册连接器）时 AutoCAD 正在运行」的持久化事实，
+    /// 无需进程二次检测。Skip（组件已装）+ trust 异常 = 直接重启会被 SECURELOAD 静默拦截——必须给三步全序。
+    /// </summary>
+    public static string BuildTargetNotFoundRecovery(BootstrapResult? lr, BridgeTrust.TrustResult? tr)
+    {
+        // ① 刚装完/刚升级（首次注册 CAD 在跑）——Summary 自带重启指引
+        if (lr is { } l && l.Action is "Installed" or "Upgraded")
+            return l.Summary;
+
+        // ② 稳态（Skip）+ 信任未就绪（Deferred=CAD 当时在跑 / NoProfile / Failed）——三步全序，防 SECURELOAD 拦截
+        if (tr is { } t && !t.IsOk)
+            return "AutoCAD 正在运行但连接器组件未加载，且受信任位置尚未写入（注册连接器时 AutoCAD 已在运行，写入被推迟）——直接重启会被 AutoCAD 安全机制静默拦截。正确顺序：①关闭 AutoCAD ②重新触发本连接器（自动补齐受信任位置）③再启动 AutoCAD";
+
+        // ③ 稳态 + 信任已就绪——组件早装好，CAD 实例启动早于加载，直接重启即可
+        return $"连接器组件已就绪（v{BridgeVersion}）——当前 AutoCAD 实例未加载组件，请重启 AutoCAD 初始化建立连接";
+    }
 
     /// <summary>入口：server 启动首行调用（同步——本地复制 <100ms，启动期单线程窗口零并发问题）</summary>
     public static BootstrapResult EnsureBridgeInstalled()

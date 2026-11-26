@@ -17,7 +17,7 @@ public static class FailureMatrix
         ["DOCUMENT_UNCONFIRMED"] = "活动图未确认——先 acad_get_doc_info 确认当前图再写",
         ["DOCUMENT_CHANGED"] = "文档已切换——预期/观察值见 error 细节，重绑后重试",
         ["AMBIGUOUS_TARGET"] = "多实例并存——按候选列表指定 pid:<N> 或 year:<YYYY>",
-        ["TARGET_NOT_FOUND"] = "无运行实例——请启动对应版本的 AutoCAD（支持 2025/2026/2027）" + BridgeStatusSuffix(),
+        ["TARGET_NOT_FOUND"] = "无运行实例——连接器组件未加载，请重启 AutoCAD 初始化建立连接" + BridgeStatusSuffix(),
         ["SERVER_BUSY"] = "8 并发已满——稍后重试安全（无排队无抢占，第 9 并发即时拒）",
         ["EXECUTION_ERROR"] = "执行失败——文档状态已回滚（UNDO 零痕迹），检查参数后重试",
         ["POLICY_READONLY"] = "只读模式拒绝写命令——C 用例期正常行为；需要写请切换配置（readonly=false）或用只读替代",
