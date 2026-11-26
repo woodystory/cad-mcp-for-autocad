@@ -22,3 +22,4 @@ tests/*.txt
 
 # Windows 保留设备名残渣（safe-delete 无法移除——2026-11-25 W1 排查发现）
 nul
+ref-libs/

@@ -25,7 +25,7 @@ public sealed class AcadApp
         public void Reattach() { /* 测试占位——无真实挂接 */ }
     }
 
-    public void Initialize(string token, int? fakePid = null, Dispatch.CadOpContext? cadCtx = null, Execution.IIdleScheduler? idleScheduler = null)
+    public void Initialize(string token, int? fakePid = null, Dispatch.CadOpContext? cadCtx = null, Execution.IIdleScheduler? idleScheduler = null, string? productYear = null)
     {
         Steps.Clear();
         DispatcherToken = token;
@@ -51,7 +51,7 @@ public sealed class AcadApp
             ProcessStartUtc = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime(),
             Transport = "pipe",
             Endpoint = $"cad-mcp-autocad-{token}",
-            AcadVersion = "2025",
+            AcadVersion = productYear ?? "2025",   // #48 多版本：壳注入产品年（2025/2026/2027），默认兼容旧壳
         });
         Steps.Add("step6-discovery");
         _pid = fakePid ?? Environment.ProcessId;

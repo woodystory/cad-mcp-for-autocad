@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>acad26</AssemblyName>
+    <!-- 2026 的 acmgd = 25.1.0.0（VM 实测 2026-11-26）——与 2025 的 25.0.0.0 次版本不同，必须独立壳 -->
+    <AcadCADDir Condition="'$(AcadCADDir)' == ''">E:\software\acad26\AutoCAD 2026</AcadCADDir>
+    <AcadRefDir Condition="'$(AcadRefDir)' == ''">$(MSBuildThisFileDirectory)..\..\ref-libs\acad26</AcadRefDir>
+    <AcadProductYear>2026</AcadProductYear>
+    <AcadFamily>acad25</AcadFamily>
+  </PropertyGroup>
+
+  <!--
+    【单文件合并】M5-#21c：Bridge/Shared 源码内联（与 acad25 壳同源码，零版本分支）。
+    【#48 多版本壳】2026 引 25.1.0.0 四件套（ref-libs/acad26——VM 拷回，Private=false 不进发布包）。
+    【版本路由】注册表系列 R25.1 → 产品年 2026 → 本壳（EnsureAutoLoadRegistered 显式映射）。
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\src\CadMcp.Shared\**\*.cs"
+             Exclude="..\..\src\CadMcp.Shared\bin\**;..\..\src\CadMcp.Shared\obj\**"
+             LinkBase="Merged\Shared" />
+    <Compile Include="..\..\src\CadMcp.Bridge\**\*.cs"
+             Exclude="..\..\src\CadMcp.Bridge\bin\**;..\..\src\CadMcp.Bridge\obj\**"
+             LinkBase="Merged\Bridge" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="acmgd">
+      <HintPath>$(AcadRefDir)\acmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="acdbmgd">
+      <HintPath>$(AcadRefDir)\acdbmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="accoremgd">
+      <HintPath>$(AcadRefDir)\accoremgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AdWindow">
+      <HintPath>$(AcadRefDir)\AdWindows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

@@ -39,7 +39,7 @@ public static class BridgeBootstrap
     /// （实测 1734B、可打印率 35%、连 git blob 都是密文），一旦读到密文就 version=null，
     /// 既判不出"要不要升级"，复制出去的也是废文件（AutoCAD 解析不了 → 静默不加载）。
     /// </summary>
-    public const string BridgeVersion = "0.1.2";
+    public const string BridgeVersion = "0.1.3";
 
     /// <summary>
     /// PackageContents.xml 模板（代码内生成，不读磁盘）。
@@ -51,9 +51,11 @@ public static class BridgeBootstrap
     AppVersion="{{BridgeVersion}}" Name="CAD-MCP" Description="AutoCAD via MCP"
     ProductCode="{C436E145-D603-48FB-AC59-E1CE7CD8FA83}" AppNameSpace="urn:autodesk:Autodesk.AutoCAD.ApplicationModules.AddIn">
   <CompanyDetails Name="CAD-MCP Project" Email="woody0123@126.com"/>
-  <Components Description="AutoCAD 2025/2026">
-    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R27.0"/>
+  <Components Description="AutoCAD 2025/2026/2027">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R26.0"/>
     <ComponentEntry AppName="CadMcpAcad25" ModuleName="./Contents/acad25.dll" AppType="NET" LoadOnCommandInvocation="True" LoadOnAutoCADStartup="True" LoadOnRequest="True"/>
+    <ComponentEntry AppName="CadMcpAcad26" ModuleName="./Contents/acad26.dll" AppType="NET" LoadOnCommandInvocation="True" LoadOnAutoCADStartup="True" LoadOnRequest="True"/>
+    <ComponentEntry AppName="CadMcpAcad27" ModuleName="./Contents/acad27.dll" AppType="NET" LoadOnCommandInvocation="True" LoadOnAutoCADStartup="True" LoadOnRequest="True"/>
   </Components>
 </ApplicationPackage>
 """;
@@ -73,8 +75,16 @@ public static class BridgeBootstrap
     {
         try
         {
-            var dll = Path.Combine(TargetDir, "Contents", "acad25.dll");
-            if (!File.Exists(dll)) { LastAutoLoadStatus = "dll missing"; return false; }
+            // #48 多版本：注册表系列 → 壳 dll 映射（VM 实测 2026-11-26——R{N} 不可直推：
+            // R25.0=2025(acmgd 25.0.0.0) / R25.1=2026(25.1.0.0) / R26.0=2027(26.0.0.0)，R27.0 不存在）
+            var seriesMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["R25.0"] = "25",
+                ["R25.1"] = "26",
+                ["R26.0"] = "27",
+            };
+            var contentsDir = Path.Combine(TargetDir, "Contents");
+            var skipped = new List<string>();
 
             using var acad = Registry.CurrentUser.OpenSubKey(@"Software\Autodesk\AutoCAD", writable: false);
             if (acad is null) { LastAutoLoadStatus = "no AutoCAD key"; return false; }
@@ -83,6 +93,10 @@ public static class BridgeBootstrap
             var errors = new List<string>();
             foreach (var verName in acad.GetSubKeyNames().Where(n => n.StartsWith("R", StringComparison.OrdinalIgnoreCase)))
             {
+                if (!seriesMap.TryGetValue(verName, out var shell)) { skipped.Add($"{verName}:no-shell-mapping"); continue; }
+                var dll = Path.Combine(contentsDir, $"acad{shell}.dll");
+                if (!File.Exists(dll)) { skipped.Add($"{verName}:acad{shell}.dll missing"); continue; }
+
                 using var ver = acad.OpenSubKey(verName);
                 if (ver is null) continue;
                 foreach (var prodName in ver.GetSubKeyNames().Where(n => n.StartsWith("ACAD-", StringComparison.OrdinalIgnoreCase)))
@@ -91,11 +105,11 @@ public static class BridgeBootstrap
                     {
                         using var prod = ver.OpenSubKey(prodName, writable: true);
                         using var apps = prod?.CreateSubKey("Applications");
-                        using var key = apps?.CreateSubKey("CadMcpBridge.Acad25");
+                        using var key = apps?.CreateSubKey($"CadMcpBridge.Acad{shell}");
                         if (key is null) continue;
 
                         key.SetValue("LOADER", dll, RegistryValueKind.String);
-                        key.SetValue("DESCRIPTION", "CAD-MCP Bridge", RegistryValueKind.String);
+                        key.SetValue("DESCRIPTION", $"CAD-MCP Bridge (AutoCAD {GetProductYear(shell)})");
                         key.SetValue("LOADCTRLS", 2, RegistryValueKind.DWord);   // 2 = AutoCAD 启动时加载
                         key.SetValue("MANAGED", 1, RegistryValueKind.DWord);     // 1 = .NET 程序集
                         count++;
@@ -105,8 +119,8 @@ public static class BridgeBootstrap
             }
 
             LastAutoLoadStatus = count > 0
-                ? $"registered {count} product(s)"
-                : "no ACAD-* product key found";
+                ? $"registered {count} product(s)" + (skipped.Count > 0 ? $" (skipped: {string.Join(", ", skipped)})" : "")
+                : "no ACAD-* product key found" + (skipped.Count > 0 ? $" (skipped: {string.Join(", ", skipped)})" : "");
             if (count == 0 && errors.Count > 0) LastAutoLoadStatus = string.Join(" | ", errors.Take(2));
             return count > 0;
         }
@@ -116,6 +130,10 @@ public static class BridgeBootstrap
             return false;
         }
     }
+
+    /// <summary>#48：壳号 → 产品年（25→2025 / 26→2026 / 27→2027）</summary>
+    private static string GetProductYear(string shell) =>
+        int.TryParse(shell, out var n) ? (2000 + n).ToString() : "unknown";
 
     /// <summary>入口：server 启动首行调用（同步——本地复制 <100ms，启动期单线程窗口零并发问题）</summary>
     public static BootstrapResult EnsureBridgeInstalled()
