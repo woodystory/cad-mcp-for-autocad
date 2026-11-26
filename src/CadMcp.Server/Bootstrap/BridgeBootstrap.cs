@@ -8,7 +8,7 @@ namespace CadMcp.Server.Bootstrap;
 /// <summary>M5-#21 C+B 复合——薄桥 bundle 自检/安装/升级/降级（server 入口同步执行）</summary>
 public static class BridgeBootstrap
 {
-    /// <summary>最近一次自检结果（FailureMatrix TARGET_NOT_FOUND 文案与 health note 引用）</summary>
+    /// <summary>最近一次自检结果（TARGET_NOT_FOUND recovery 文案与 health note 引用）</summary>
     public static BootstrapResult? LastResult { get; private set; }
 
     public sealed record BootstrapResult(
@@ -20,10 +20,10 @@ public static class BridgeBootstrap
     {
         public string Summary => Action switch
         {
-            "Skip" => "薄桥自检跳过（server 目录无内嵌 bundle——开发模式）",
-            "Installed" => $"薄桥全新安装成功（v{SourceVersion}）——请重启 AutoCAD 完成加载",
-            "Upgraded" => $"薄桥升级成功（v{TargetVersion} → v{SourceVersion}）——请重启 AutoCAD 完成加载",
-            "Degraded" => $"薄桥自动安装失败：{DegradedReason}。手动补救：{ManualGuide}",
+            "Skip" => "连接器组件自检跳过（server 目录无内嵌 bundle——开发模式）",
+            "Installed" => $"连接器组件全新安装成功（v{SourceVersion}）——请重启 AutoCAD 初始化建立连接",
+            "Upgraded" => $"连接器组件升级成功（v{TargetVersion} → v{SourceVersion}）——请重启 AutoCAD 初始化建立连接",
+            "Degraded" => $"连接器组件自动安装失败：{DegradedReason}。手动补救：{ManualGuide}",
             _ => Action
         };
     }
@@ -180,8 +180,7 @@ public static class BridgeBootstrap
         {
             // ④ 降级 B
             var guide = "①关闭 AutoCAD 后重启本连接器（自动重试安装）；②或手动复制 bundle 目录到 %APPDATA%\\Autodesk\\ApplicationPlugins\\ 后重启 AutoCAD";
-            LastResult = new BootstrapResult("Degraded", sourceVersion, targetVersion, ex.Message, guide);
-            return LastResult;
+            LastResult = new BootstrapResult("Degraded", sourceVersion, targetVersion, ex.Message, guide);            return LastResult;
         }
     }
 

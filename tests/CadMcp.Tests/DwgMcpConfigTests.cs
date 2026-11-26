@@ -109,6 +109,6 @@ public class DwgMcpConfigTests : IDisposable
         var cfg = DwgMcpConfig.Load([], null);
         Assert.True(cfg.ReadOnlyPolicy);                 // C 用例期只读默认
         Assert.False(cfg.SendCodeEnabled);               // send_code 恒关
-        Assert.Equal(["2025", "2026"], cfg.SupportedVersions);
+        Assert.Equal(["2025", "2026", "2027"], cfg.SupportedVersions);
     }
 }

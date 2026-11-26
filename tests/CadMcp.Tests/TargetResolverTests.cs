@@ -109,7 +109,7 @@ public class TargetResolverTests : IDisposable
     {
         var r = _resolver.Resolve("pid:8888");
         Assert.NotNull(r.Recovery);
-        Assert.Contains("启动 AutoCAD", r.Recovery!);                       // 指引含启动动作
+        Assert.Contains("启动对应版本的 AutoCAD", r.Recovery!);              // 指引含启动动作（2026-11-26 #48 中性化文案对齐）
         Assert.Contains("Ctrl+N", r.Recovery!);                             // 指引含画布提示
     }
 

@@ -12,7 +12,7 @@ public class McpServerHostTests
     public void Supported_Versions_From_Config()
     {
         var cfg = new DwgMcpConfig();
-        Assert.Equal(["2025", "2026"], McpServerHost.SupportedVersions(cfg));
+        Assert.Equal(["2025", "2026", "2027"], McpServerHost.SupportedVersions(cfg));
     }
 
     [Fact]

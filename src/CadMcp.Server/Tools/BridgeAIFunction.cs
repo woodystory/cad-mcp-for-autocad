@@ -62,26 +62,48 @@ public sealed class BridgeAIFunction : AIFunction
 
         try
         {
-            // M5-#25 会话绑定：health 成功→记录 document_id/pid；写命令→senderFactory 注入 Owner
-            if (_entry.BridgeCommand == "health")
+            LoggedCall.ISendBoundAsync sender;
+            try
             {
-                // M5-#21：health 回执注入薄桥自检状态（LLM 可见——Degraded 时带补救指引）
+                sender = _senderFactory();
+            }
+            catch (Exception ex) when (ex.Message.Contains("TARGET_NOT_FOUND"))
+            {
+                // #50 提示语送达——薄桥安装/信任状态直达 LLM（此前 Summary 被过滤/注入 args 双断链）：
+                // recovery 直接采用 Bootstrap 现成文案（Installed/Upgraded 含「请重启 AutoCAD 初始化建立连接」，
+                // Degraded 含失败原因+手动补救）；bridge_trust 兑现 SKILL.md「health 回执中的 bridge_trust」承诺。
                 var lr = Bootstrap.BridgeBootstrap.LastResult;
-                if (lr is not null && lr.Action == "Degraded")
+                var recovery = lr is not null && lr.Action != "Skip"
+                    ? lr.Summary
+                    : "未发现运行中的 AutoCAD——请启动对应版本的 AutoCAD（本连接器支持 2025/2026/2027）";
+                var err = new Dictionary<string, object>
                 {
-                    args["bridge_bootstrap"] = lr.Summary;
-                }
-
-                // M5-#21b：信任路径未就绪时一并告知（Deferred/NoProfile/Failed——否则用户只会看到"连接不上"）
+                    ["ok"] = false,
+                    ["error"] = new Dictionary<string, object>
+                    {
+                        ["code"] = "TARGET_NOT_FOUND",
+                        ["message"] = ex.Message,
+                        ["recovery"] = recovery,
+                    },
+                };
                 var tr = Bootstrap.BridgeTrust.LastResult;
-                if (tr is not null && !tr.IsOk)
-                {
-                    args["bridge_trust"] = tr.Summary;
-                }
+                if (tr is not null && !tr.IsOk) err["bridge_trust"] = tr.Summary;
+                return ValueTask.FromResult<object?>(err);
             }
 
-            var sender = _senderFactory();
             var r = LoggedCall.Run(_entry.Name, args, _cfg, sender, owner: _owner);
+
+            // #50 兑现 SKILL.md「health 回执中的 bridge_trust/bridge_bootstrap」——注入回执而非请求参数
+            //（原实现注入 args：薄桥 HealthRead 不回显、请求先失败时整体丢弃——双重无效）
+            if (_entry.BridgeCommand == "health" && r.DispatchPayload is Dictionary<string, object> receipt)
+            {
+                var lr = Bootstrap.BridgeBootstrap.LastResult;
+                if (lr is not null && lr.Action == "Degraded")
+                    receipt["bridge_bootstrap"] = lr.Summary;
+                var tr = Bootstrap.BridgeTrust.LastResult;
+                if (tr is not null && !tr.IsOk)
+                    receipt["bridge_trust"] = tr.Summary;
+            }
 
             // health 成功捕获会话绑定（宽容提取——payload 可能是格式化 JSON 字符串或对象）
             if (_entry.BridgeCommand == "health" && r.DispatchPayload is not null)
