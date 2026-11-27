@@ -49,8 +49,11 @@ One bundle ships all three shells; each AutoCAD year loads its own.
 
 ## Installation
 
-See **[docs/en/MANUAL-INSTALL.md](docs/en/MANUAL-INSTALL.md)** — per-host guides for
-WorkBuddy, Doubao Work, TraeWork, and QwenWork. In short:
+> **Just want to use it? No code needed.**
+> Follow **[docs/en/MANUAL-INSTALL.md](docs/en/MANUAL-INSTALL.md)** — per-host guides
+> with screenshots for WorkBuddy, Doubao Work, TraeWork, and QwenWork, ~2 min each.
+
+Details for contributors below. In short:
 
 1. Download the release zip (checksums provided) and unzip to a space-free path
 2. Add a custom MCP connector in your host pointing at `server\CadMcp.Server.exe`
