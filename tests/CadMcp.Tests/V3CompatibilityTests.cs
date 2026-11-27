@@ -4,10 +4,10 @@ using Xunit;
 
 namespace CadMcp.Tests;
 
-/// <summary>发现② 业界参考实现 schema v3 兼容——手工构造 fixture（B6 拍板：规避 vendor-ref，验证 schema 契约本身）</summary>
+/// <summary>第三方 schema v3 兼容性——手工构造 fixture（验证 schema 契约本身，不依赖任何具体实现）</summary>
 public class V3CompatibilityTests
 {
-    /// <summary>业界参考实现 发现文件 v3 的字段集（文档化行为，非真实文件）</summary>
+    /// <summary>第三方发现文件 v3 的字段集（文档化行为，非真实文件）</summary>
     private const string V3DiscoveryFixture = """
         {
           "version": 3,
@@ -42,7 +42,7 @@ public class V3CompatibilityTests
     [Fact]
     public void V3_Request_With_Minimal_Fields_Deserializes()
     {
-        // 业界参考实现 请求信封最小字段集（id/cmd/auth_token 必填，params/target 可省）
+        // 第三方请求信封最小字段集（id/cmd/auth_token 必填，params/target 可省）
         var line = """{"id":"r1","cmd":"health","auth_token":"tok"}""";
         var req = EnvelopeCodec.DeserializeRequest(line);
         Assert.NotNull(req);

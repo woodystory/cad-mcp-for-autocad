@@ -1,65 +1,93 @@
-# cad-mcp
+# CAD-MCP for AutoCAD
 
-让任何 MCP 宿主（WorkBuddy / 网页 AI 会话 / Claude 等）通过标准 MCP 接口操作桌面 CAD。
+Drive desktop AutoCAD from any MCP host (WorkBuddy, Claude, Codex, VS Code, and
+other MCP clients) — query drawings, create and modify entities, run batch edits
+with precise per-handle rollback, and extract device lists from layouts.
 
-## 定位
+**Status**: v0.1.3 — read path (C-family, 16 tools) is complete and
+machine-verified; write path (B-family, batch with rollback) is in progress.
 
-**第二曲线方向 = AI↔CAD 桥接基础设施（MCP 连接器）**——不是"带大模型的 CAD 插件"，而是连接器本体：
-宿主智能（LLM，免费获得）+ MCP server（原子工具 + 校验层，工程量集中地）+ CAD 内薄桥（零智能纯转发）。
+## Architecture
 
-## 三段架构
+Three stages, one direction of dependency:
 
+```text
+┌──────────────────────────┐
+│ MCP host (LLM)           │  WorkBuddy / Claude / any MCP client
+└────────────┬─────────────┘
+             │ MCP protocol (stdio)
+┌────────────▼─────────────┐
+│ CadMcp.Server            │  43-tool catalog + validation gates
+│  (this repo, net8.0)     │
+└────────────┬─────────────┘
+             │ Named Pipes, JSON envelope per command
+┌────────────▼─────────────┐
+│ CadMcp.Bridge            │  nine-step pipeline inside AutoCAD
+│  (loaded by AutoCAD)     │  parse → auth → gates → dispatch → execute → receipt
+└────────────┬─────────────┘
+             │ AutoCAD .NET API (acdbmgd, main-thread only)
+┌────────────▼─────────────┐
+│ AutoCAD 2025/2026/2027   │  user's licensed installation
+└──────────────────────────┘
 ```
-┌─────────────────────┐
-│ 宿主智能              │  WorkBuddy / 网页 AI 会话
-│ (LLM, 免费获得)      │
-└──────────┬──────────┘
-           │ MCP (stdio)
-┌──────────▼──────────┐
-│ MCP server           │  原子工具 + 校验层（工程量集中地）
-└──────────┬──────────┘
-           │ IPC（命名管道 / COM / 待定）
-┌──────────▼──────────┐
-│ CAD 内薄桥           │  零智能，纯转发（视路线而定）
-└──────────┬──────────┘
-           │
-┌──────────▼──────────┐
-│ AutoCAD / 中望 / 浩辰│
-└─────────────────────┘
+
+Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Supported AutoCAD versions
+
+| AutoCAD | Shell | Bundle component |
+|---|---|---|
+| 2025 | `acad25.dll` (acmgd 25.0) | `CadMcpAcad25` |
+| 2026 | `acad26.dll` (acmgd 25.1) | `CadMcpAcad26` |
+| 2027 | `acad27.dll` (acmgd 26.0) | `CadMcpAcad27` |
+
+One bundle ships all three shells; each AutoCAD year loads its own.
+
+## Installation
+
+See **[docs/MANUAL-INSTALL.md](docs/MANUAL-INSTALL.md)** — per-host guides for
+WorkBuddy, Doubao Work, TraeWork, and QwenWork. In short:
+
+1. Download the release zip (checksums provided) and unzip to a space-free path
+2. Add a custom MCP connector in your host pointing at `server\CadMcp.Server.exe`
+3. Start AutoCAD — the plug-in bundle deploys and auto-loads on first connector
+   registration (trust paths are written automatically when AutoCAD is closed)
+
+## Building from source
+
+```bash
+dotnet build src/CadMcp.Server      # server (net8.0, no AutoCAD references)
+dotnet test tests/CadMcp.Tests      # 187 tests, no AutoCAD needed
+
+# shells need the local AutoCAD SDK:
+dotnet build shells/acad26 -p:AcadCADDir="C:\Program Files\Autodesk\AutoCAD 2026"
 ```
 
-## 首批用例（顺序已定）
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module map and
+[docs/TESTING.md](docs/TESTING.md) for the test layout.
 
-1. **C · 信息提取**（只读先行）：图层清单 / 实体检索 / 属性读取 / 图纸摘要
-2. **B · 批量操作**（写操作第二批）：批量修改 / 批量标注 / dry_run 预览 + confirm 确认
+## Repository layout
 
-## 目录
-
-| 目录 | 内容 |
+| Path | Content |
 |---|---|
-| `docs/` | SDP、验证记录、决策记录（第 2 步大纲、第 3 步计划落点） |
-| `server/` | MCP server（自研主线代码） |
-| `bridge/` | CAD 内薄桥（C#，视技术路线而定） |
-| `tests/` | 测试图纸生成器 + 验证 harness（产物只进 `tests/output/`） |
-| `vendor-ref/` | 第三方参考项目（**gitignore 隔离，永不混入主线**） |
+| `src/` | CadMcp.Server / CadMcp.Bridge / CadMcp.Shared (net8.0) |
+| `shells/` | AutoCAD plug-in shells, one per year (acad25/26/27) |
+| `tests/` | xUnit suite (187 tests) + D4Harness real-machine acceptance tool |
+| `docs/` | Architecture, installation guide, testing, changelog, trademark notes |
+| `contract/` | Wire-protocol schema (JSON envelope) |
+| `scripts/` | Packaging and VM verification scripts |
+| `installer/` | (reserved) future installer |
 
-## 红线（随仓库走，四条）
+## Trademark notice
 
-1. 独立实现，不复制公司代码（CAD 制图插件仓 DeviceExportForm / DotNetARX 仅作领域知识参考）
-2. 不含公司客户信息（顺丰 / 京东 / 某设备厂商 / 某制造企业字样禁出现）
-3. 公司插件经验只作领域知识
-4. 从第一个 commit 起按公开标准编写
+AutoCAD is a trademark of the Autodesk group of companies. CAD-MCP is not
+affiliated with, endorsed, or sponsored by Autodesk. See
+[docs/TRADEMARK-NOTES.md](docs/TRADEMARK-NOTES.md).
 
-## 进度（三步流程，每步一个用户确认点）
+## License
 
-- [x] 第 0 步：旧料清理（2026-11-12）
-- [x] 第 1 步：方向筛选——定案 AI↔CAD 桥接基础设施（2026-11-12）
-- [ ] 第 2 步：SDP 起草
-  - [x] GitHub 同类项目检索（两大阵营：业界参考实现 COM 直驱 ★692 / 业界参考实现 薄桥 ★30）
-  - [x] 业界参考实现 试用验证（35 工具 36 调用全 PASS，见 docs/验证记录）
-  - [x] 业界参考实现 克隆 + 通读 + 流行性/技术栈对比（69 工具，cat-file 绕 DLP 加密）
-  - [x] API 代际验证（COM 已冻结、.NET 为官方主代，Autodesk 官方证据）
-  - [x] **技术路线拍板（2026-11-12）：方案 γ 最小 .NET 薄桥起步**，硬约束 = 充分考虑 β 可扩展性（接口预留）；参见 docs/评估-AutoCAD-API代际与架构选型.md
-  - [ ] 业界参考实现 基础设施深度分析（B+C 视角，进行中）
-  - [ ] SDP 全文起草（结构按既定三部分九节，起草稿交用户过目）
-- [ ] 第 3 步：计划（排期 / 工时 / 验收标准）
+Apache-2.0 — see [LICENSE](LICENSE).
+
+## Feedback
+
+GitHub Issues, or email `woody0123@126.com`.
