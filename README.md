@@ -35,7 +35,7 @@ Three stages, one direction of dependency:
 └──────────────────────────┘
 ```
 
-Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Details in [docs/en/ARCHITECTURE.md](docs/en/ARCHITECTURE.md).
 
 ## Supported AutoCAD versions
 
@@ -49,7 +49,7 @@ One bundle ships all three shells; each AutoCAD year loads its own.
 
 ## Installation
 
-See **[docs/MANUAL-INSTALL.md](docs/MANUAL-INSTALL.md)** — per-host guides for
+See **[docs/en/MANUAL-INSTALL.md](docs/en/MANUAL-INSTALL.md)** — per-host guides for
 WorkBuddy, Doubao Work, TraeWork, and QwenWork. In short:
 
 1. Download the release zip (checksums provided) and unzip to a space-free path
@@ -67,8 +67,8 @@ dotnet test tests/CadMcp.Tests      # 187 tests, no AutoCAD needed
 dotnet build shells/acad26 -p:AcadCADDir="C:\Program Files\Autodesk\AutoCAD 2026"
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module map and
-[docs/TESTING.md](docs/TESTING.md) for the test layout.
+See [docs/en/ARCHITECTURE.md](docs/en/ARCHITECTURE.md) for the module map and
+[docs/en/TESTING.md](docs/en/TESTING.md) for the test layout.
 
 ## Repository layout
 
@@ -86,7 +86,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module map and
 
 AutoCAD is a trademark of the Autodesk group of companies. CAD-MCP is not
 affiliated with, endorsed, or sponsored by Autodesk. See
-[docs/TRADEMARK-NOTES.md](docs/TRADEMARK-NOTES.md).
+[docs/en/TRADEMARK-NOTES.md](docs/en/TRADEMARK-NOTES.md).
 
 ## License
 

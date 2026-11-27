@@ -34,7 +34,7 @@
 └──────────────────────────┘
 ```
 
-详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+详见 [docs/zh-CN/ARCHITECTURE.md](docs/zh-CN/ARCHITECTURE.md)。
 
 ## 支持的 AutoCAD 版本
 
@@ -48,7 +48,7 @@
 
 ## 安装
 
-详见 **[docs/MANUAL-INSTALL.md](docs/MANUAL-INSTALL.md)**——WorkBuddy、豆包工作、
+详见 **[docs/zh-CN/MANUAL-INSTALL.md](docs/zh-CN/MANUAL-INSTALL.md)**——WorkBuddy、豆包工作、
 TraeWork、千问办公四宿主逐个字段级指引。三步概要：
 
 1. 下载 release zip（附校验值）解压到无空格路径
@@ -66,8 +66,8 @@ dotnet test tests/CadMcp.Tests      # 187 个测试，无需安装 AutoCAD
 dotnet build shells/acad26 -p:AcadCADDir="C://Program Files//Autodesk//AutoCAD 2026"
 ```
 
-模块地图见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，测试布局见
-[docs/TESTING.md](docs/TESTING.md)。
+模块地图见 [docs/zh-CN/ARCHITECTURE.md](docs/zh-CN/ARCHITECTURE.md)，测试布局见
+[docs/zh-CN/TESTING.md](docs/zh-CN/TESTING.md)。
 
 ## 仓库结构
 
@@ -85,7 +85,7 @@ dotnet build shells/acad26 -p:AcadCADDir="C://Program Files//Autodesk//AutoCAD 2
 ## 商标声明
 
 AutoCAD 是 Autodesk 集团公司的商标。CAD-MCP 与 Autodesk 无关联、未获其认可
-或赞助。详见 [docs/TRADEMARK-NOTES.md](docs/TRADEMARK-NOTES.md)。
+或赞助。详见 [docs/zh-CN/TRADEMARK-NOTES.md](docs/zh-CN/TRADEMARK-NOTES.md)。
 
 ## 许可证
 
