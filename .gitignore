@@ -54,6 +54,7 @@ tools/
 installer/
 
 # ===== docs 本地草稿 =====
+VM-CLEAN-ROOM-TEST.md
 docs/private/
 docs/figures/ref-*
 docs/figures/时序图-B*
