@@ -1,6 +1,6 @@
 {
   "$schema": "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/sdk@latest/schema.json",
-  "name": "io.github.wudi/cad-mcp-for-autocad",
+  "name": "io.github.woodystory/cad-mcp-for-autocad",
   "displayName": "CAD-MCP — AutoCAD via Model Context Protocol",
   "version": "1.0.0",
   "description": "Let any MCP host drive desktop AutoCAD through the standard MCP interface: query, create, modify, batch-edit with rollback, and extract device lists.",
