@@ -14,7 +14,7 @@
 
 1. 禁止 run_lisp / 任何脚本注入面
 2. 禁止 send_code（v1.0 关闭）
-3. 本地数据不外传：图纸数据只在本机/内网处理
+3. Drawing data stays local: drawings are processed only on the local machine
 4. vendor-ref 只读参照（结构/语义），不复制代码
 
 ## 架构速览（§4.2）
