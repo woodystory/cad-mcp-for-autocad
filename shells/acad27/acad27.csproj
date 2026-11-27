@@ -7,7 +7,7 @@
     <AssemblyName>acad27</AssemblyName>
     <!-- 2027 的 acmgd = 26.0.0.0（VM 实测 2026-11-26）——引用 System.Runtime 10.0.0（.NET 10 程序集），壳必须 net10.0 -->
     <!-- server 仍为 net8（与桥无耦合）；2027 用户机需 .NET 10 运行时（AutoCAD 2027 安装器自带） -->
-    <AcadCADDir Condition="'$(AcadCADDir)' == ''">E:\software\acad27\AutoCAD 2027</AcadCADDir>
+    <AcadCADDir Condition="'$(AcadCADDir)' == ''">C://Program Files\Autodesk\AutoCAD 2027</AcadCADDir>
     <AcadRefDir Condition="'$(AcadRefDir)' == ''">$(MSBuildThisFileDirectory)..\..\ref-libs\acad27</AcadRefDir>
     <AcadProductYear>2027</AcadProductYear>
     <AcadFamily>acad25</AcadFamily>

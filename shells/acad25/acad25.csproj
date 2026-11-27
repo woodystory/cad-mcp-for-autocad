@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>acad25</AssemblyName>
-    <AcadCADDir Condition="'$(AcadCADDir)' == ''">D://Program Files\AutoDesk\AutoCAD 2025</AcadCADDir>
+    <AcadCADDir Condition="'$(AcadCADDir)' == ''">C://Program Files\Autodesk\AutoCAD 2025</AcadCADDir>
   </PropertyGroup>
 
   <!--

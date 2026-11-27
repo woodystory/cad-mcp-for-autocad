@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>acad26</AssemblyName>
     <!-- 2026 的 acmgd = 25.1.0.0（VM 实测 2026-11-26）——与 2025 的 25.0.0.0 次版本不同，必须独立壳 -->
-    <AcadCADDir Condition="'$(AcadCADDir)' == ''">E:\software\acad26\AutoCAD 2026</AcadCADDir>
+    <AcadCADDir Condition="'$(AcadCADDir)' == ''">C://Program Files\Autodesk\AutoCAD 2026</AcadCADDir>
     <AcadRefDir Condition="'$(AcadRefDir)' == ''">$(MSBuildThisFileDirectory)..\..\ref-libs\acad26</AcadRefDir>
     <AcadProductYear>2026</AcadProductYear>
     <AcadFamily>acad25</AcadFamily>

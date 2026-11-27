@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Text.Json;
 using CadMcp.Server.Config;
@@ -24,7 +25,7 @@ var p1 = (r1.DispatchPayload as Dictionary<string, object>)?["raw"];
 Console.WriteLine("[1] 清空选中: " + (p1 is null ? "FAIL" : "OK"));
 
 // 步骤 2：选中 181 个无 A 值块（人工识别用）
-var noa = JsonDocument.Parse(File.ReadAllText(@"<local-path>")).RootElement.GetProperty("handles");
+var noa = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "e0-noa-handles.json"))).RootElement.GetProperty("handles");
 var noaList = new List<string>();
 foreach (var hh in noa.EnumerateArray()) noaList.Add(hh.GetString()!);
 var r2 = LoggedCall.Run("acad_highlight_entities", new Dictionary<string, object>

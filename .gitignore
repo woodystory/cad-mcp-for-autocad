@@ -48,3 +48,7 @@ tests/fixtures/*.dwg
 tests/fixtures/*.bak
 tests/fixtures/*.dwl
 tests/fixtures/*.dwl2
+
+# ===== 本地工具与安装器 =====
+tools/
+installer/
