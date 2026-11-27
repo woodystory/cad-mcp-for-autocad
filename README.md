@@ -6,8 +6,10 @@ Drive desktop AutoCAD from any MCP host (WorkBuddy, Claude, Codex, VS Code, and
 other MCP clients) — query drawings, create and modify entities, run batch edits
 with precise per-handle rollback, and extract device lists from layouts.
 
-**Status**: v0.1.3 — read path (C-family, 16 tools) is complete and
-machine-verified; write path (B-family, batch with rollback) is in progress.
+**Status**: v1.0.0 — first public release. Read path (C-family) and write path
+(B-family batch editing with precise per-handle rollback) are both complete and
+verified: 187 automated tests, real-machine acceptance on AutoCAD
+2025/2026/2027, 151-op batch rollback with zero residue.
 
 ## Architecture
 

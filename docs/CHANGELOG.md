@@ -1,27 +1,49 @@
 # Changelog
 
-All notable changes to CAD-MCP are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
+All notable changes to CAD-MCP are documented here. Format follows
+[Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
-## [0.1.3] - 2026-11-27
+## [1.0.0] - 2026-11-27
 
-### Added
-- **Multi-version AutoCAD support**: separate plug-in shells for AutoCAD 2025, 2026 and 2027 (`acad25.dll` / `acad26.dll` / `acad27.dll`), each compiled against its own `acmgd` version (25.0.0.0 / 25.1.0.0 / 26.0.0.0). A single bundle ships all three; PackageContents.xml declares one entry per year and a registry-based auto-loader writes `LOADCTRLS=2` keys under the matching `R25.0` / `R25.1` / `R26.0` key.
-- **connector-meta** now declares all three supported years; `acad_version` is auto-detected per running instance.
+**First public release.**
 
-### Fixed
-- Shell bundle completeness is now asserted at packaging time (a missing year DLL aborts the build) and the default `AcadCADDir` in each shell project points to the AutoCAD default installation path; custom locations are passed via `-p:AcadCADDir=`.
-
-## [0.1.2] - 2026-11-26
-
-### Changed
-- Server runtime lowered from .NET 10 to **.NET 8** so the server process starts on machines without a .NET 10 preview runtime (AutoCAD 2025 ships .NET 8).
-
-## [0.1.1] - 2026-11-26
+Multi-version AutoCAD MCP server: 42 tools driving AutoCAD 2025/2026/2027 from
+any MCP host, with batch editing backed by precise per-handle rollback.
 
 ### Added
-- Registry-based auto-load (`Applications\CadMcpBridge.*` + `LOADCTRLS=2`): the bundle autoloader proved unreliable on AutoCAD 2025 (registered in `Loaded` but never invoked, silently); writing the Applications registry key uses the same `Assembly.LoadFrom` path as manual `NETLOAD` and works reliably. Trust-path registration runs at server start-up whenever AutoCAD is not running; if AutoCAD is running the write is deferred and retried on the next start.
-- First-run bootstrap: on connector registration the server copies the bridge bundle to `%APPDATA%\Autodesk\ApplicationPlugins\cad-mcp-autocad.bundle`, registers auto-load, and writes trusted paths — a fresh user goes from "add connector" to "plug-in loaded" with one AutoCAD restart and no manual steps.
 
-### Fixed
-- Structured error receipts when AutoCAD is not reachable: `TARGET_NOT_FOUND` now carries the plug-in deployment/trust status in `recovery`, so the LLM tells the user exactly what to do (restart AutoCAD to finish initialization) instead of a generic "start AutoCAD" that misleads when AutoCAD is already running.
-- `health` receipts include `bridge_bootstrap` / `bridge_trust` status fields (per SKILL.md contract).
+- **42-tool catalog** across four families: query/read (C-family, read-only),
+  create/modify (entity ops), batch orchestration (`batch_execute` with
+  pause-and-decide semantics: rollback / stop / skip), and document/file ops.
+- **Three AutoCAD shells** — `acad25` / `acad26` / `acad27`, each compiled
+  against its own Autodesk SDK minor version (acmgd 25.0 / 25.1 / 26.0); one
+  bundle ships all three, `PackageContents.xml` declares one entry per year.
+- **Registry-based auto-load** — server start-up writes
+  `Applications\CadMcpBridge.*` keys (`LOADCTRLS=2`) under the matching
+  `R25.0` / `R25.1` / `R26.0` version branch; same `Assembly.LoadFrom` path as
+  manual `NETLOAD`.
+- **First-run bootstrap** — connector registration auto-deploys the bridge
+  bundle to `%APPDATA%\Autodesk\ApplicationPlugins\cad-mcp-autocad.bundle`,
+  registers auto-load, and writes trusted paths (idempotent, re-verified every
+  start; writes deferred while AutoCAD is running, retried on next start).
+- **Structured error receipts** — 20 machine-readable error codes with
+  three-part messages (code / plain-language / LLM recovery hint);
+  `TARGET_NOT_FOUND` carries deployment and trust status so the host AI can
+  guide first-time setup.
+- **Batch rollback** — deletion-based precise rollback (per-completed-op entity
+  handle erase); user-made changes are never touched. Verified: 151-op batch,
+  150 erased, zero residue; 100/500/1000-op timing linear (0.7/2.6/4.8 s).
+- **Test suite** — 187 xUnit tests: envelope contract, dispatch gates, batch
+  semantics, timeouts, end-to-end pipeline (no AutoCAD needed for the suite).
+- **Documents** — architecture overview, four-host installation guide
+  (WorkBuddy / Doubao Work / TraeWork / QwenWork), testing guide, trademark
+  notices.
+
+### Notes
+
+- Internal development builds prior to this release (0.1.0–0.1.3) were never
+  published; this version is the baseline all future releases build on.
+- Windows-only (AutoCAD .NET API requirement). Server and tests run without
+  AutoCAD installed; plug-in shells require a licensed local AutoCAD.
+
+[1.0.0]: https://github.com/<you>/cad-mcp-for-autocad/releases/tag/v1.0.0

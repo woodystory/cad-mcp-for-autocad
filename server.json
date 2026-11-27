@@ -1,8 +1,8 @@
 {
   "$schema": "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/sdk@latest/schema.json",
-  "name": "cad-mcp-for-autocad",
+  "name": "io.github.wudi/cad-mcp-for-autocad",
   "displayName": "CAD-MCP — AutoCAD via Model Context Protocol",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Let any MCP host drive desktop AutoCAD through the standard MCP interface: query, create, modify, batch-edit with rollback, and extract device lists.",
   "transports": {
     "stdio": "Host spawns bridge over stdin/stdout (zero-config, zero-port).",
@@ -186,23 +186,31 @@
     {
       "name": "erase_entity",
       "description": "Erase an entity by handle",
-      "required_params": ["handle"]
+      "required_params": [
+        "handle"
+      ]
     },
     {
       "name": "new_doc",
       "description": "Create a new blank document in session (activated immediately)",
       "required_params": [],
-      "optional_params": ["template"]
+      "optional_params": [
+        "template"
+      ]
     },
     {
       "name": "create_layer",
       "description": "Create a new layer (error if exists)",
-      "required_params": ["name"]
+      "required_params": [
+        "name"
+      ]
     },
     {
       "name": "delete_layer",
       "description": "Delete an empty layer (error if referenced)",
-      "required_params": ["name"]
+      "required_params": [
+        "name"
+      ]
     },
     {
       "name": "save_doc",
@@ -211,32 +219,51 @@
     {
       "name": "saveas_doc",
       "description": "Save current document as a new path",
-      "required_params": ["path"]
+      "required_params": [
+        "path"
+      ]
     },
     {
       "name": "open_doc",
       "description": "Open a document and make it active",
-      "required_params": ["path"]
+      "required_params": [
+        "path"
+      ]
     },
     {
       "name": "set_block_attr",
       "description": "Set a block attribute value by tag",
-      "required_params": ["handle", "tag", "value"]
+      "required_params": [
+        "handle",
+        "tag",
+        "value"
+      ]
     },
     {
       "name": "modify_text",
       "description": "Modify text content of DBText/MText entity",
-      "required_params": ["handle", "text"]
+      "required_params": [
+        "handle",
+        "text"
+      ]
     },
     {
       "name": "copy_entity",
       "description": "Copy an entity with base point and target point",
-      "required_params": ["handle", "base", "target"]
+      "required_params": [
+        "handle",
+        "base",
+        "target"
+      ]
     },
     {
       "name": "move_entity",
       "description": "Move an entity by base point and target point",
-      "required_params": ["handle", "base", "target"]
+      "required_params": [
+        "handle",
+        "base",
+        "target"
+      ]
     },
     {
       "name": "list_blocks",
