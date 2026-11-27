@@ -52,3 +52,12 @@ tests/fixtures/*.dwl2
 # ===== 本地工具与安装器 =====
 tools/
 installer/
+
+# ===== docs 本地草稿 =====
+docs/_draft-*
+docs/TRADEMARK-NOTES-规约.md
+docs/2026*           # 过程文档平铺层（M1-M4 计划/验收/审查——公开版不收）
+docs/release/
+docs/research/
+docs/lessons.md
+docs/INDEX.md

@@ -1,7 +1,7 @@
 # CAD-MCP Architecture
 
-> Derived from the Software Design Package (SDP) v1.0 — abridged for contributors.
-> Up-to-date source of truth: `docs/20261112-SDP.md` (Chinese).
+> Architecture overview for contributors. The server speaks MCP; the bridge runs
+> inside AutoCAD; the two meet over a named pipe with a JSON envelope protocol.
 
 ## What CAD-MCP Does
 
@@ -22,20 +22,20 @@ CadMcp.Server  — tool catalog (43 tools) + dispatch
 CadMcp.Bridge  — nine-step pipeline (parse→auth→gates→dispatch→execute→receipt)
    │  main-thread dispatch (COM proxy / Idle queue dual channel)
    ▼
-acad25 Shell   — real AutoCAD transactions (acdbmgd)
+acad25/26/27 Shell — real AutoCAD transactions (acdbmgd)
    ▼
-AutoCAD 2025/2026 (user's licensed installation)
+AutoCAD 2025/2026/2027 (user's licensed installation)
 ```
 
 ## Five Modules
 
 | Module | Responsibility | Key types |
 |--------|---------------|-----------|
-| `CadMcp.Shared` | Envelope contract (request/response frames), 20-item error codes, schema validation | `McpRequest/Response`, `SchemaValidator`, `EnvelopeCodec` |
-| `CadMcp.Server` | MCP protocol server — tool catalog, logging, client lifecycle | `ToolDispatcher`, `LoggedCall` |
+| `CadMcp.Shared` | Envelope contract (request/response frames), 20-item error codes, schema validation (net8.0) | `McpRequest/Response`, `SchemaValidator`, `EnvelopeCodec` |
+| `CadMcp.Server` | MCP protocol server — 43-tool catalog, bootstrap (bundle deploy / auto-load / trust paths), logging, client lifecycle (net8.0) | `ToolDispatcher`, `LoggedCall`, `BridgeBootstrap` |
 | `CadMcp.Bridge` | CAD-side orchestrator — nine-step pipeline, gates, batch orchestration, main-thread execution | `CommandDispatcher`, `BatchExecutor`, `MainThreadExecutor`, `DocumentInvoker` |
-| `acad25` (shell) | AutoCAD plug-in — IExtensionApplication entry, real transactions, COM proxy | `App`, `CadOps`, `CadOpProxy`, `AcadIdleScheduler` |
-| `CadMcp.Tests` | 184 automated tests (contract/pipeline/batch/timeout) | xUnit |
+| `acad25/26/27` (shells) | AutoCAD plug-in — IExtensionApplication entry, real transactions, COM proxy; one shell per AutoCAD year, compiled against that year's acmgd | `App`, `CadOps`, `CadOpProxy`, `AcadIdleScheduler` |
+| `CadMcp.Tests` | 187 automated tests (contract/pipeline/batch/timeout) | xUnit |
 
 ## Threading & Scheduling (dual channel)
 
@@ -69,19 +69,35 @@ LLM recovery hint). Fatal gates (LISP execution, unregistered send_code) hard-re
 ## Build & Layout
 
 ```
-src/CadMcp.Shared      — contract types (net10.0)
-src/CadMcp.Server      — MCP server (net10.0)
-src/CadMcp.Bridge      — orchestrator (net10.0, no CAD references)
-shells/acad25          — AutoCAD plug-in shell (net8.0, references acdbmgd)
-tests/CadMcp.Tests     — xUnit suite (184 tests)
-shells/acad25/bundle   — deployable bundle (Contents/)
+src/CadMcp.Shared      — contract types (net8.0)
+src/CadMcp.Server      — MCP server (net8.0, bootstrap included)
+src/CadMcp.Bridge      — orchestrator (net8.0, no CAD references)
+shells/acad25          — AutoCAD 2025 plug-in shell (net8.0, acmgd 25.0)
+shells/acad26          — AutoCAD 2026 plug-in shell (net8.0, acmgd 25.1)
+shells/acad27          — AutoCAD 2027 plug-in shell (net10.0, acmgd 26.0)
+tests/CadMcp.Tests     — xUnit suite (187 tests)
+shells/*/bundle        — deployable bundle (Contents/)
 ```
+
+Shell projects take the local AutoCAD SDK location via a build property:
+
+```bash
+dotnet build shells/acad26 -p:AcadCADDir="C://Program Files//Autodesk//AutoCAD 2026"
+```
+
+The default points to the standard AutoCAD installation path, so on stock
+installations no parameter is needed.
 
 ## Deployment
 
 AutoCAD loads the plug-in from
-`%APPDATA%\Autodesk\ApplicationPlugins\cad-mcp.bundle\` (PackageContents.xml).
-The server process is spawned per-client via stdio, or run standalone for HTTP.
+`%APPDATA%\Autodesk\ApplicationPlugins\cad-mcp-autocad.bundle\` (PackageContents.xml
+declares one component per AutoCAD year). The server process is spawned per-client
+via stdio, or run standalone for HTTP.
+
+The server's first-run bootstrap copies the bundle into place, registers the
+registry auto-load keys (`LOADCTRLS=2`), and writes trusted paths — all three
+steps are idempotent and re-verified on every start.
 
 ## Design Decisions Worth Knowing
 
@@ -91,4 +107,7 @@ The server process is spawned per-client via stdio, or run standalone for HTTP.
   abort (see SDP §6.2 revision note 2026-11-21).
 - **Short connection per command**: a CAD crash leaves no half-open pipes.
 - **43-schema single source**: `SchemaValidator` is authoritative; `server.json`
-  is generated from it (reconciled by script, never hand-copied).
+  is reconciled against it by script, never hand-copied.
+- **Per-year shells**: acmgd minor versions differ across AutoCAD years
+  (25.0 / 25.1 / 26.0), so one binary cannot serve all years — three shells,
+  one bundle, asserted complete at packaging time.
