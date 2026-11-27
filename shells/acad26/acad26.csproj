@@ -10,6 +10,8 @@
     <AcadRefDir Condition="'$(AcadRefDir)' == ''">$(MSBuildThisFileDirectory)..\..\ref-libs\acad26</AcadRefDir>
     <AcadProductYear>2026</AcadProductYear>
     <AcadFamily>acad25</AcadFamily>
+    <!-- 剥离编译产物中的本机绝对路径（PDB 路径戳） -->
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
   </PropertyGroup>
 
   <!--
