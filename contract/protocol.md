@@ -4,15 +4,15 @@
 
 ## 1. 传输与帧
 
-- 传输：NamedPipe（默认，`cad-mcp-<token>` 具名管道）/ Tcp 127.0.0.1 备选
+- 传输：NamedPipe（默认，具名管道 `cad-mcp-autocad`；接收线程名 `cad-mcp-autocad-accept`）/ Tcp 127.0.0.1 备选
 - 帧：NDJSON——一行一个 JSON 信封，UTF-8 无 BOM，`\n` 结尾
 - 限流：请求 16MB / 响应 32MB / 连接 8 并发 / 输入超时 30s / 写超时 30s
 
 ## 2. 就绪语义
 
 薄桥就绪时刻 = 后台收单线程启动（六步启动序第⑤步末）。发现文件落盘即"营业"：
-- `cad-mcp-<pid>.json`（per-pid 实例文件）
-- `cad-mcp-<year>.json`（year alias 最新指针）
+- `%LOCALAPPDATA%\cad-mcp-autocad\cad-mcp-<pid>.json`（per-pid 实例文件）
+- `%LOCALAPPDATA%\cad-mcp-<family>\cad-mcp-<year>.json`（year alias 最新指针，family=acad25/26/27）
 
 server 通过发现文件甄别目标（Resolve 四步→双因子存活→Commit 绑定）。
 
