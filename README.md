@@ -1,5 +1,7 @@
 # CAD-MCP for AutoCAD
 
+> 中文文档: [README.zh-CN.md](README.zh-CN.md)
+
 Drive desktop AutoCAD from any MCP host (WorkBuddy, Claude, Codex, VS Code, and
 other MCP clients) — query drawings, create and modify entities, run batch edits
 with precise per-handle rollback, and extract device lists from layouts.
