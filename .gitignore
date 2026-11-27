@@ -1,18 +1,33 @@
-# C# build artifacts
+# ===== C# build artifacts =====
 bin/
 obj/
 *.user
 *.suo
 
-# Python
+# ===== Python =====
 __pycache__/
 *.py[cod]
 .venv/
 
-# vendor-ref 隔离（SDP §8.2——参照物不进版本库）
+# ===== 构建产物（发布物由 Releases 承载，仓库不存包）=====
+publish/
+*.zip
+
+# ===== 提交包源目录（= zip 解压态，打包脚本输入；发布物由 Releases 承载）=====
+cad-mcp-for-autocad/
+
+# ===== 本地生成物与缓存 =====
+submission-notes/
+.cleanup-backup/
+_backup/
+
+# ===== vendor-ref 隔离（SDP §8.2——参照物不进版本库）=====
 vendor-ref/
 
-# 测试产物
+# ===== Autodesk SDK 参考库（专有 DLL 不可再分发）=====
+ref-libs/
+
+# ===== 测试产物 =====
 TestResults/
 *.trx
 tests/fixtures/*.dwl2
@@ -20,6 +35,10 @@ tests/fixtures/*.lock
 tests/*.json
 tests/*.txt
 
-# Windows 保留设备名残渣（safe-delete 无法移除——2026-11-25 W1 排查发现）
+# ===== Windows 保留设备名残渣（safe-delete 无法移除——2026-11-25 W1 排查发现）=====
 nul
-ref-libs/
+
+# ===== IDE/编辑器杂项 =====
+.vs/
+.idea/
+*.swp
