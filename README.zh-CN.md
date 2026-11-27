@@ -48,8 +48,11 @@
 
 ## 安装
 
-详见 **[docs/zh-CN/MANUAL-INSTALL.md](docs/zh-CN/MANUAL-INSTALL.md)**——WorkBuddy、豆包工作、
-TraeWork、千问办公四宿主逐个字段级指引。三步概要：
+> **只想直接试用？无需了解代码。**
+> 请参照 **[docs/zh-CN/MANUAL-INSTALL.md](docs/zh-CN/MANUAL-INSTALL.md)**——
+> WorkBuddy、豆包工作、TraeWork、千问办公四宿主图文指引，每宿主约两分钟。
+
+面向贡献者的细节如下。三步概要：
 
 1. 下载 release zip（附校验值）解压到无空格路径
 2. 在宿主里添加自定义 MCP 连接器，指向 `server\CadMcp.Server.exe`
