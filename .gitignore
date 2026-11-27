@@ -42,3 +42,9 @@ nul
 .vs/
 .idea/
 *.swp
+
+# ===== 本地测试夹具（不提交）=====
+tests/fixtures/*.dwg
+tests/fixtures/*.bak
+tests/fixtures/*.dwl
+tests/fixtures/*.dwl2
