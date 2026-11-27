@@ -54,6 +54,14 @@ tools/
 installer/
 
 # ===== docs 本地草稿 =====
+docs/private/
+docs/figures/ref-*
+docs/figures/时序图-B*
+docs/figures/蓝图-*
+docs/figures/时序图-D*
+docs/2026*
+docs/lessons.md
+docs/INDEX.md
 docs/_draft-*
 docs/TRADEMARK-NOTES-规约.md
 docs/2026*           # 过程文档平铺层（M1-M4 计划/验收/审查——公开版不收）
