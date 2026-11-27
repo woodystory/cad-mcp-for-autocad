@@ -70,3 +70,6 @@ docs/release/
 docs/research/
 docs/lessons.md
 docs/INDEX.md
+
+# ===== 本机构建参数（不提交）=====
+scripts/build-local.notes.txt
