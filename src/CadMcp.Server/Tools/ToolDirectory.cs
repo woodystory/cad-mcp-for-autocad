@@ -3,7 +3,7 @@ using CadMcp.Shared.Envelope;
 
 namespace CadMcp.Server.Tools;
 
-/// <summary>SDP §7.1.4③ — 42 工具目录条目（M2.0-D4：注册表驱动——D2 接 SDK 时映射为 McpServerTool）</summary>
+/// <summary>SDP §7.1.4③ — 54 工具目录条目（M2.0-D4：注册表驱动——D2 接 SDK 时映射为 McpServerTool）</summary>
 public sealed class ToolDirectoryEntry
 {
     public required string Name { get; init; }           // acad_xxx（宿主可见名）
@@ -13,7 +13,7 @@ public sealed class ToolDirectoryEntry
     public required bool IsReadOnly { get; init; }
 }
 
-/// <summary>42 工具反射挂载：注册表驱动 + 族/只读属性推导（§4.6-C 方法表）</summary>
+/// <summary>54 工具反射挂载：注册表驱动 + 族/只读属性推导（§4.6-C 方法表）</summary>
 public static class ToolDirectory
 {
     private static readonly HashSet<string> BFamily = new()
@@ -53,6 +53,6 @@ public static class ToolDirectory
             .ToList();
     }
 
-    /// <summary>tools/list 完整性（V2）：42 条可见</summary>
+    /// <summary>tools/list 完整性（V2）：54 条可见</summary>
     public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 54; }
 }

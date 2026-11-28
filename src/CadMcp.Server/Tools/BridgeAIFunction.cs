@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace CadMcp.Server.Tools;
 
 /// <summary>
-/// M5-#25 — BridgeAIFunction：42 工具的动态 AIFunction 载体（1 类 × 43 实例）。
+/// M5-#25 — BridgeAIFunction：54 工具的动态 AIFunction 载体（1 类 × 54 实例）。
 /// JsonSchema 从 SchemaValidator 导出（单一事实源——参数面与薄桥零漂移）；
 /// InvokeAsync 走 LoggedCall 六步全链（只读闸/代码闸/目录单推/TARGET 折返/并发闸——M2.2 成果全复用）。
 /// </summary>

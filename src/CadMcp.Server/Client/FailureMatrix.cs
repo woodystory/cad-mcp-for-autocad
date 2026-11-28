@@ -6,7 +6,7 @@ public static class FailureMatrix
     /// <summary>矩阵全表（§4.5-D.1 六行+AMBIGUOUS/NOT_FOUND 扩展——V9 逐行断言基线）</summary>
     public static IReadOnlyDictionary<string, string> All { get; } = new Dictionary<string, string>
     {
-        ["UNKNOWN_COMMAND"] = "命令不存在——检查工具名拼写（LLM 自改参数重试）；42 工具清单见 tools/list",
+        ["UNKNOWN_COMMAND"] = "命令不存在——检查工具名拼写（LLM 自改参数重试）；54 工具清单见 tools/list",
         ["INVALID_PARAMS"] = "参数非法——按 tools/list 的 schema 修正后重试（LLM 自改参数）",
         ["TARGET_LOST"] = "目标 CAD 已退出——只读降级：先 acad_health 确认实例状态，再重绑（acad_health → 重新发起原命令）",
         ["TARGET_CHANGED"] = "目标已切换（generation 变/PID 复用）——只读降级：acad_get_doc_info 确认当前图，重绑后重试",

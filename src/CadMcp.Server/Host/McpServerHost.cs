@@ -35,7 +35,7 @@ public static class McpServerHost
     /// <summary>M2.4-E2 — SDK Run（stdio 最小接线——#1 遗漏清偿）：宿主拉起入口</summary>
     public static async Task RunStdioAsync(DwgMcpConfig cfg)
     {
-        // M5-#25：动态工具注册（43 工具 AIFunction——ToolDirectory × SchemaValidator 单一事实源）
+        // M5-#25：动态工具注册（54 工具 AIFunction——ToolDirectory × SchemaValidator 单一事实源）
         var tools = McpToolFactory.BuildAll(cfg).ToList();
         var services = BuildServices(cfg);
         services.AddMcpServer().WithStdioServerTransport().WithTools(tools.ToArray());
@@ -52,7 +52,7 @@ public static class McpServerHost
         };
 }
 
-/// <summary>MCP 工具类（42 工具的 SDK 载体——[McpServerTool] 由 SDK 反射挂载；M2.3 接真实现）</summary>
+/// <summary>MCP 工具类（54 工具的 SDK 载体——[McpServerTool] 由 SDK 反射挂载；M2.3 接真实现）</summary>
 [McpServerToolType]
 public static class AcadTools
 {
