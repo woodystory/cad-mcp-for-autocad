@@ -2,18 +2,22 @@
 
 > Four supported MCP hosts: **WorkBuddy / Doubao Work (豆包工作) / TraeWork / QwenWork (千问办公)**.
 > All four connect CAD-MCP as a **local stdio MCP server** — no review, no marketplace, two minutes each.
-> No coding involved: download → unzip → paste one config into your host → restart AutoCAD → drive CAD by chat.
+> No coding involved: download & unzip → paste one config into your host → restart AutoCAD → drive CAD by chat.
+> **Jump straight to your host's chapter** — each one is a complete flow from unzipping to first use.
 > 中文用户可直接按各宿主章节操作；本文件同时是 README「Installation」章的母本。
 
-## 0. Prerequisites (all hosts)
+## Quick Navigation
 
-| Item | Check | Fallback |
-|---|---|---|
-| AutoCAD 2025 / 2026 / 2027 | Installed and licensed, launched at least once | — |
-| .NET 8 Desktop Runtime | `dotnet --list-runtimes` shows `Microsoft.WindowsDesktop.App 8.x` | [download](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Download package | `cad-mcp-for-autocad-*.zip` from GitHub Releases (main) or Gitee mirror (China) | see **Downloads** below |
+| Your host | Go to |
+|---|---|
+| WorkBuddy | [§1](#1-workbuddy) |
+| Doubao Work (豆包工作) | [§2](#2-doubao-work-豆包工作) |
+| QwenWork (千问办公) | [§3](#3-qwenwork-千问办公) |
+| TraeWork | [§4](#4-traework) |
 
-### Downloads
+## 0. Download & Unzip (all hosts, ~1 min)
+
+### Download
 
 | Source | When to use |
 |---|---|
@@ -21,39 +25,34 @@
 | **GitHub + proxy prefix** | if download stalls, prepend `https://gh-proxy.com/` to the release asset URL |
 | **Gitee mirror** | `gitee.com/<you>/cad-mcp-for-autocad/releases` — full mirror, China-direct |
 
-### Verify checksum
-
-Each release ships a `.sha256` sidecar. PowerShell:
+Each release ships a `.sha256` sidecar for integrity verification:
 
 ```powershell
 Get-FileHash .\cad-mcp-for-autocad-*.zip -Algorithm SHA256
 # compare with the .sha256 file content
 ```
 
-### Install
+### Unzip
 
-1. Unzip to a **path without spaces**, e.g. `E:\cad-mcp-for-autocad-v1.0.0-...\`
-   (Trae rejects commands containing spaces — keep it simple for all hosts).
-   After unzipping, the folder looks like this (`server\`, `manifest.json`, `MANUAL-INSTALL`, etc.):
+Unzip to a **path without spaces**, e.g. `E:\cad-mcp-for-autocad-v1.0.0-...\`
+(Trae rejects commands containing spaces). After unzipping, the folder looks like this
+(`server\`, `manifest.json`, `MANUAL-INSTALL`, etc.):
 
-   ![Unzipped package](../figures/install/00-install-安装包解压.png)
+![Unzipped package](../figures/install/00-install-安装包解压.png)
 
-2. Note the server path (every host below asks for it): `<unzip-dir>\server\CadMcp.Server.exe`
-3. The first connector registration auto-deploys the AutoCAD plug-in bundle,
-   registers auto-load, and writes trusted paths.
+**Note the server path** (every host config asks for it): `<unzip-dir>\server\CadMcp.Server.exe`
 
-### AutoCAD security notes
-
-- AutoCAD's `SECURELOAD` may silently block unsigned plug-ins. CAD-MCP writes the
-  install folder into **Trusted Locations** automatically when AutoCAD is closed;
-  if AutoCAD was running during setup, restart AutoCAD **after** re-triggering the
-  connector once (the connector completes the write then).
-- Manual route: AutoCAD `OP` → Files → Trusted Locations → add
-  `%APPDATA%\Autodesk\ApplicationPlugins`
+> **Only if things go wrong**: AutoCAD's `SECURELOAD` may silently block unsigned plug-ins.
+> CAD-MCP writes the install folder into Trusted Locations automatically when AutoCAD is
+> closed; if AutoCAD was running during setup, re-trigger the connector once, then restart
+> AutoCAD. Manual route: AutoCAD `OP` → Files → Trusted Locations → add
+> `%APPDATA%\Autodesk\ApplicationPlugins`. See the Troubleshooting section at the end.
 
 ## 1. WorkBuddy
 
-**Three steps: open MCP manager → paste JSON → save & trust.**
+> Complete flow: unzip (§0, done) → configure connector → restart AutoCAD → start using.
+
+### 1.1 Configure the connector
 
 **Step 1**: in the chat input toolbar, click 「+」 → 「连接器」 (Connectors) → 「管理连接器」 (Manage connectors):
 
@@ -83,10 +82,34 @@ Get-FileHash .\cad-mcp-for-autocad-*.zip -Algorithm SHA256
 
 **Step 3**: back in the list, **trust** and enable the new `cad-mcp-for-autocad` entry.
 
+### 1.2 Connect to AutoCAD
+
+After configuring, send this in the chat:
+
+> 检查AutoCAD连接 (check AutoCAD connection)
+
+**The first message triggers auto-initialization.** AutoCAD has most likely not loaded
+the plug-in yet, so the AI returns `TARGET_NOT_FOUND` and asks you to restart AutoCAD —
+**this is the normal flow, not a failure**:
+
+![WorkBuddy first check triggers auto-init](../figures/install/workbuddy-03-install-开始会话自动初始化.png)
+
+1. **Start (or restart) AutoCAD** and open/create a drawing
+2. Send 「检查AutoCAD连接」 again → success: `ok` + AutoCAD version + current document
+
+### 1.3 Start using
+
+Drive AutoCAD in plain language — draw, query properties, batch-edit. The demo below
+draws 8 objects (circle/rectangle/triangle/arc…), each returning parameters and handles:
+
+![WorkBuddy demo](../figures/install/workbuddy-04-demo-开始使用.png)
+
 ## 2. Doubao Work (豆包工作)
 
-**Four steps: plugin entry → manage → new custom connector → fill the form.**
-This host has no JSON paste channel — fill fields one by one.
+> Complete flow: unzip (§0, done) → new custom connector → restart AutoCAD → start using.
+> This host has no JSON paste channel — fill fields one by one.
+
+### 2.1 Configure the connector
 
 **Step 1**: on the main screen, click 「插件」 (plugins) in the input toolbar, then 「管理」 (manage):
 
@@ -111,9 +134,27 @@ and the **full absolute path** to `CadMcp.Server.exe`:
 
 Note: the form is labelled 「仅支持在本地电脑中使用」 (local machine only) — expected, CAD-MCP is local-only.
 
+### 2.2 Connect to AutoCAD
+
+After configuring, send 「检查AutoCAD连接」. The first attempt asks you to restart AutoCAD (normal flow):
+
+![Doubao Work first check triggers auto-init](../figures/install/doubaowork-04-install-开始会话自动初始化.png)
+
+1. **Start (or restart) AutoCAD** and open/create a drawing
+2. Send 「检查AutoCAD连接」 again → connected
+
+### 2.3 Start using
+
+Draw and extract entity info in plain language — the demo below draws 5 shapes and
+extracts an entity position table:
+
+![Doubao Work demo](../figures/install/doubaowork-05-demo-开始使用.png)
+
 ## 3. QwenWork (千问办公)
 
-**Three steps: connector page → + add → paste JSON import.**
+> Complete flow: unzip (§0, done) → JSON import → restart AutoCAD → start using.
+
+### 3.1 Configure the connector
 
 **Step 1**: main screen 「+」 menu → 「连接器」 → 「管理连接器」:
 
@@ -136,9 +177,27 @@ paste the config below (edit `command` to your unzip path), then click 「导入
 
 ![QwenWork JSON import](../figures/install/qwenwork-02-install-连接器配置.png)
 
+### 3.2 Connect to AutoCAD
+
+After configuring, send 「检查AutoCAD连接」. The first attempt asks you to restart AutoCAD (normal flow):
+
+![QwenWork first check triggers auto-init](../figures/install/qwenwork-03-install-开始会话自动初始化.png)
+
+1. **Start (or restart) AutoCAD** and open/create a drawing
+2. Send 「检查AutoCAD连接」 again → connected
+
+### 3.3 Start using
+
+Draw and extract properties in plain language — the demo below draws 5 shapes and
+extracts properties (with design-parameter cross-check):
+
+![QwenWork demo](../figures/install/qwenwork-04-demo-开始使用.png)
+
 ## 4. TraeWork
 
-**Four steps: plugin entry → manage → MCP tab → manual JSON config.**
+> Complete flow: unzip (§0, done) → manual MCP config → restart AutoCAD → start using.
+
+### 4.1 Configure the connector
 
 **Step 1**: Trae main screen, 「+」 menu next to the input box → 「插件」 → 「管理插件」:
 
@@ -167,53 +226,36 @@ paste the config below (edit `command` to your unzip path), then click 「导入
 
 > **Path rule**: Trae rejects `command` values containing spaces. Keep the install path space-free.
 
-## 5. Verify the connection (all hosts)
+### 4.2 Connect to AutoCAD
 
-After configuring, send this in the host chat:
+After configuring, send 「检查AutoCAD连接」. The first attempt asks you to restart AutoCAD (normal flow):
 
-> 检查AutoCAD连接 (check AutoCAD connection)
-
-**The first message triggers auto-initialization.** AutoCAD has most likely not loaded
-the plug-in yet, so the AI returns `TARGET_NOT_FOUND` and asks you to restart AutoCAD —
-**this is the normal flow, not a failure**:
-
-![First check triggers auto-init (WorkBuddy example)](../figures/install/workbuddy-03-install-开始会话自动初始化.png)
-
-Then:
+![Trae first check triggers auto-init](../figures/install/Trae-03-install-开始会话自动初始化.png)
 
 1. **Start (or restart) AutoCAD** and open/create a drawing
-2. Send 「检查AutoCAD连接」 again in the host
+2. Send 「检查AutoCAD连接」 again → connected
 
-The second attempt reports success: `ok` + AutoCAD version + current document.
-From here, just chat to draw, query, and batch-edit:
+### 4.3 Start using
 
-![Connected and ready (WorkBuddy demo)](../figures/install/workbuddy-04-demo-开始使用.png)
+Draw, read drawings, and query the tool list in plain language — the two demos below
+draw 4 shapes and extract all properties (color/layer/geometry), and answer
+"how many tools do you have" with the full 54-tool categorized list:
 
-Same flow verified on the other hosts — Doubao Work ![Doubao init](../figures/install/doubaowork-04-install-开始会话自动初始化.png),
-QwenWork ![Qwen init](../figures/install/qwenwork-03-install-开始会话自动初始化.png),
-Trae ![Trae init](../figures/install/Trae-03-install-开始会话自动初始化.png).
+![Trae draw+read demo](../figures/install/Trae-04-demo-开始使用.png)
 
-### 5.1 What it looks like in action
+![Trae tool list demo](../figures/install/Trae-05-demo-开始使用2.png)
 
-Once connected, drive AutoCAD in plain language on every host — draw, query
-properties, batch-edit:
+## 5. Troubleshooting
 
-| Host | Demo | Result |
-|---|---|---|
-| WorkBuddy | ![WorkBuddy draw+read](../figures/install/workbuddy-04-demo-开始使用.png) | Drew 8 objects (circle/rect/triangle/arc…), each with parameters and handles |
-| Trae | ![Trae draw+read](../figures/install/Trae-04-demo-开始使用.png) | Drew 4 shapes and extracted all properties (color/layer/geometry), zoomed to extents |
-| Trae | ![Trae tool list](../figures/install/Trae-05-demo-开始使用2.png) | Asked "how many tools" → 54 tools listed by category |
-| Doubao Work | ![Doubao draw+read](../figures/install/doubaowork-05-demo-开始使用.png) | Drew 5 shapes and extracted entity position table |
-| QwenWork | ![Qwen draw+read](../figures/install/qwenwork-04-demo-开始使用.png) | Drew 5 shapes and extracted properties (with design-parameter cross-check) |
+| Symptom | Cause & fix |
+|---|---|
+| Connection check keeps returning `TARGET_NOT_FOUND`, even after restarting AutoCAD | Trusted Location not written (AutoCAD was running when the connector registered). Correct order: ① close AutoCAD ② re-trigger the connector once ③ start AutoCAD. Manual fallback: AutoCAD `OP` → Files → Trusted Locations → add `%APPDATA%\Autodesk\ApplicationPlugins` |
+| AutoCAD shows a "Security - unsigned executable file" dialog | Choose "Always Load" for this session; for a permanent fix use the Trusted Location above |
+| Connector start-up reports a missing .NET runtime | `dotnet --list-runtimes` should show `Microsoft.WindowsDesktop.App 8.x`; if missing [install it](https://dotnet.microsoft.com/download/dotnet/8.0) (AutoCAD 2027 needs .NET 10, included in its installer) |
+| Trae reports spaces in `command` | Keep the install path space-free, or register the exe on `PATH` |
+| Odd behavior after updating | The new release zip replaces **both** `server/` and `cad-mcp-autocad.bundle/` (they must stay version-matched); same install path = host config needs **no changes** |
 
-## 6. Updating
-
-Replace **both** pieces from the new release zip — server (`server/`) and
-AutoCAD bundle (`cad-mcp-autocad.bundle/`) ship together and must stay
-version-matched. As long as the install path stays the same, host connector
-configuration needs **no changes**.
-
-## 7. Feedback
+## 6. Feedback
 
 Questions, install failures, feature ideas: open a GitHub Issue, or email
 `woody0123@126.com`.
