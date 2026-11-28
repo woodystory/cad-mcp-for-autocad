@@ -65,8 +65,45 @@ public class ExecutionEnhancedTests
         // 会在 _queue.Enqueue/Dequeue 并发时抛 InvalidOperationException（Queue 非线程安全）。
         // Queue<T> 非线程安全是 .NET 事实——负向结果确定性成立，不需要每次跑演示。
         // 因此本负向测试以文档形式存在（此处断言 lock 存在于源码——结构守卫）。
-        var src = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "CadMcp.Bridge", "Execution", "MainThreadExecutor.cs"));
-        Assert.Contains("lock (_gate)", src);   // 结构守卫：CAS 锁在源码中存在
+        //
+        // 2026-11-28 DLP 兼容修复：源码文本断言改走 git 对象库（git cat-file）而非磁盘文件。
+        // 原因：企业 DLP 对"非白名单目录"落盘文件透明加密——干净 clone（%TEMP%/新目录）里
+        // 磁盘上的 .cs 是密文，File.ReadAllText 读出乱码，结构守卫恒红（186/187 事故）；
+        // git blob 内容不受落盘加密影响（对象库 zlib 自带压缩+哈希校验）。
+        // 主仓白名单目录不受影响（主仓跑本测试仍绿），但 clone 可复现验证必须全绿。
+        // 兜底：git 不可用时（如无 .git 的分发包）跳过——结构守卫不阻塞非源码场景。
+        var repoRoot = FindGitRoot(AppContext.BaseDirectory);
+        if (repoRoot is null)
+        {
+            return;   // 非 git 环境（发布包/无 .git）：跳过结构守卫——竞态不变量由 ① 的运行时压测覆盖
+        }
+        var rel = "src/CadMcp.Bridge/Execution/MainThreadExecutor.cs";
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "git",
+            Arguments = $"cat-file blob HEAD:{rel.Replace('\\', '/')}",
+            WorkingDirectory = repoRoot,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        var src = p.StandardOutput.ReadToEnd();
+        p.WaitForExit(5000);
+        Assert.NotEmpty(src);                   // blob 可读（对象库内容非空）
+        Assert.Contains("lock (_gate)", src);   // 结构守卫：CAS 锁在源码 blob 中存在
+    }
+
+    /// <summary>向上查找 .git 目录（测试 bin → 仓库根最多 10 级）</summary>
+    private static string? FindGitRoot(string start)
+    {
+        var dir = new DirectoryInfo(start);
+        for (var i = 0; i < 10 && dir is not null; i++)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, ".git"))) return dir.FullName;
+            dir = dir.Parent;
+        }
+        return null;
     }
 
     // ===== ③ 调用序纪律：Rollback 后不再 Commit / 各最多一次 =====
