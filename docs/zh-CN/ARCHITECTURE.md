@@ -15,7 +15,7 @@ CAD-MCP 让任何 MCP 宿主（WorkBuddy、网页 AI 会话、Claude、Codex、V
 宿主 LLM（WorkBuddy / Claude / 任意 MCP 客户端）
    │  MCP 协议（stdio 或 Streamable HTTP）
    ▼
-CadMcp.Server  — 工具目录（43 工具）+ 分发
+CadMcp.Server  — 工具目录（54 工具）+ 分发
    │  Named Pipes（每命令短连接）
    ▼
 CadMcp.Bridge  — 九步流水线（解析→鉴权→闸门→分发→执行→回执）
@@ -31,7 +31,7 @@ AutoCAD 2025/2026/2027（用户已授权安装）
 | 模块 | 职责 | 关键类型 |
 |--------|---------------|-----------|
 | `CadMcp.Shared` | Envelope 契约（请求/响应帧）、20 项错误码、schema 校验（net8.0） | `McpRequest/Response`, `SchemaValidator`, `EnvelopeCodec` |
-| `CadMcp.Server` | MCP 协议 server——43 工具目录、引导（bundle 部署/自加载/信任路径）、日志、客户端生命周期（net8.0） | `ToolDispatcher`, `LoggedCall`, `BridgeBootstrap` |
+| `CadMcp.Server` | MCP 协议 server——54 工具目录、引导（bundle 部署/自加载/信任路径）、日志、客户端生命周期（net8.0） | `ToolDispatcher`, `LoggedCall`, `BridgeBootstrap` |
 | `CadMcp.Bridge` | CAD 侧编排器——九步流水线、闸门、批量编排、主线程执行（net8.0） | `CommandDispatcher`, `BatchExecutor`, `MainThreadExecutor`, `DocumentInvoker` |
 | `acad25/26/27`（壳） | AutoCAD 插件——IExtensionApplication 入口、真实事务、COM 代理；按年份一壳，各自编译对应 acmgd | `App`, `CadOps`, `CadOpProxy`, `AcadIdleScheduler` |
 | `CadMcp.Tests` | 187 个自动化测试（契约/流水线/批量/超时） | xUnit |
@@ -95,6 +95,6 @@ server 的首次运行引导把 bundle 拷贝到位、注册注册表自加载�
 - **Idle → COM 代理**：事务边界后 AutoCAD 停发 Idle 事件；双通道设计（上文）是修复方案。
 - **删除式回滚**：按句柄精确擦除替代事务中止（见 SDP §6.2 修订注记）。
 - **每命令短连接**：CAD 崩溃不会留下半开管道。
-- **43-schema 单一真源**：`SchemaValidator` 是权威；`server.json` 由脚本对账，永不手抄。
+- **54-schema 单一真源**：`SchemaValidator` 是权威；`server.json` 由脚本对账，永不手抄。
 - **按年份分壳**：acmgd 小版本跨 AutoCAD 年份不同（25.0 / 25.1 / 26.0），一个二进制
   无法服务所有年份——三壳、一 bundle，打包时断言完整。

@@ -7,12 +7,12 @@ All notable changes to CAD-MCP are documented here. Format follows
 
 **First public release.**
 
-Multi-version AutoCAD MCP server: 42 tools driving AutoCAD 2025/2026/2027 from
+Multi-version AutoCAD MCP server: 54 tools driving AutoCAD 2025/2026/2027 from
 any MCP host, with batch editing backed by precise per-handle rollback.
 
 ### Added
 
-- **42-tool catalog** across four families: query/read (C-family, read-only),
+- **54-tool catalog** across four families: query/read (C-family, read-only),
   create/modify (entity ops), batch orchestration (`batch_execute` with
   pause-and-decide semantics: rollback / stop / skip), and document/file ops.
 - **Three AutoCAD shells** — `acad25` / `acad26` / `acad27`, each compiled

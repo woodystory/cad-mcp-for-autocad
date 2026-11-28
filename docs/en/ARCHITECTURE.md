@@ -16,7 +16,7 @@ lists from layouts.
 Host LLM (WorkBuddy / Claude / any MCP client)
    │  MCP protocol (stdio or Streamable HTTP)
    ▼
-CadMcp.Server  — tool catalog (43 tools) + dispatch
+CadMcp.Server  — tool catalog (54 tools) + dispatch
    │  Named Pipes (short connection per command)
    ▼
 CadMcp.Bridge  — nine-step pipeline (parse→auth→gates→dispatch→execute→receipt)
@@ -32,7 +32,7 @@ AutoCAD 2025/2026/2027 (user's licensed installation)
 | Module | Responsibility | Key types |
 |--------|---------------|-----------|
 | `CadMcp.Shared` | Envelope contract (request/response frames), 20-item error codes, schema validation (net8.0) | `McpRequest/Response`, `SchemaValidator`, `EnvelopeCodec` |
-| `CadMcp.Server` | MCP protocol server — 43-tool catalog, bootstrap (bundle deploy / auto-load / trust paths), logging, client lifecycle (net8.0) | `ToolDispatcher`, `LoggedCall`, `BridgeBootstrap` |
+| `CadMcp.Server` | MCP protocol server — 54-tool catalog, bootstrap (bundle deploy / auto-load / trust paths), logging, client lifecycle (net8.0) | `ToolDispatcher`, `LoggedCall`, `BridgeBootstrap` |
 | `CadMcp.Bridge` | CAD-side orchestrator — nine-step pipeline, gates, batch orchestration, main-thread execution | `CommandDispatcher`, `BatchExecutor`, `MainThreadExecutor`, `DocumentInvoker` |
 | `acad25/26/27` (shells) | AutoCAD plug-in — IExtensionApplication entry, real transactions, COM proxy; one shell per AutoCAD year, compiled against that year's acmgd | `App`, `CadOps`, `CadOpProxy`, `AcadIdleScheduler` |
 | `CadMcp.Tests` | 187 automated tests (contract/pipeline/batch/timeout) | xUnit |
@@ -106,7 +106,7 @@ steps are idempotent and re-verified on every start.
 - **Deletion-based rollback**: precise per-handle erase instead of transaction
   abort (see SDP §6.2 revision note 2026-11-21).
 - **Short connection per command**: a CAD crash leaves no half-open pipes.
-- **43-schema single source**: `SchemaValidator` is authoritative; `server.json`
+- **54-schema single source**: `SchemaValidator` is authoritative; `server.json`
   is reconciled against it by script, never hand-copied.
 - **Per-year shells**: acmgd minor versions differ across AutoCAD years
   (25.0 / 25.1 / 26.0), so one binary cannot serve all years — three shells,
