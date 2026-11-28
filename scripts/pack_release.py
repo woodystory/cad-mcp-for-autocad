@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""正式打包脚本 v2：纯分发包（对标业界参考实现的 Setup zip 形态）
+"""正式打包脚本 v2：纯分发包（Setup zip 形态）
 
 设计原则（2026-11-28 wudi 拍板）：
   用户下载的是【安装即用】的程序包，不是源码仓库快照。
@@ -11,7 +11,7 @@ zip 根布局（server/ 直接在根——解压即用）：
   mcp.json                    连接器配置模板（相对路径，解压即用）
   connector-meta.json         宿主安装元数据
   SKILL.md                    AI 技能描述
-  manifest.json               版本/包含年份/校验自述（对标业界参考实现）
+  manifest.json               版本/包含年份/校验自述
   MANUAL-INSTALL.md / MANUAL-INSTALL.zh-CN.md
   README.md / README.zh-CN.md / LICENSE / TRADEMARK-NOTES.md
 
@@ -183,7 +183,7 @@ for arc, p in docs_need.items():
 for f in fig_files:
     arc_map[f'figures/install/{f}'] = os.path.join(FIG_DIR, f)
 
-# 2f. manifest.json（对标业界参考实现：自述版本/年份/校验）
+# 2f. manifest.json（自述版本/年份/校验）
 manifest = {
     'name': 'CAD-MCP for AutoCAD',
     'version': VERSION,
