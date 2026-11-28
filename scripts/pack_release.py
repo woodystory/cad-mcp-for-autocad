@@ -156,8 +156,28 @@ for rel, p in {
     arc_map[rel] = p
 
 # 2e. 用户文档（wudi 拍板：放包里，离线可读）
+# 2e1. zip 内 README 链接重写（2026-11-28）：
+#   仓库版 README 用 docs/<lang>/... 相对路径（GitHub 树形态）——zip 内没有 docs/ 层，
+#   不重写会 404。规则：
+#   ① docs/<lang>/MANUAL-INSTALL → 包内根级文件名（MANUAL-INSTALL[.zh-CN].md）
+#   ② 其余 docs/<lang>/X（ARCHITECTURE/TESTING/TRADEMARK-NOTES）→ GitHub 绝对 URL（包内不存在）
+#   ③ ../../releases → GitHub Releases 绝对 URL
+GITHUB_REPO_URL = 'https://github.com/woodystory/cad-mcp-for-autocad'
+
+def rewrite_readme_for_zip(text: str) -> str:
+    text = text.replace('docs/zh-CN/MANUAL-INSTALL.md', 'MANUAL-INSTALL.zh-CN.md')
+    text = text.replace('docs/en/MANUAL-INSTALL.md', 'MANUAL-INSTALL.md')
+    text = text.replace('docs/zh-CN/', f'{GITHUB_REPO_URL}/blob/main/docs/zh-CN/')
+    text = text.replace('docs/en/', f'{GITHUB_REPO_URL}/blob/main/docs/en/')
+    text = text.replace('../../releases', f'{GITHUB_REPO_URL}/releases')
+    return text
+
 for arc, p in docs_need.items():
-    arc_map[arc] = p
+    if arc in ('README.md', 'README.zh-CN.md'):
+        raw = open(p, encoding='utf-8').read()
+        arc_map[arc] = ('bytes', rewrite_readme_for_zip(raw).encode('utf-8'))
+    else:
+        arc_map[arc] = p
 
 # 2e2. 安装教程截图（MANUAL-INSTALL 引用 ../figures/install/，zip 内保持同构相对路径）
 for f in fig_files:
@@ -232,6 +252,14 @@ print('  ✓ server dll 内嵌版本 = 1.0.0（无 0.1.3 残留）')
 # 5f. 用户文档齐备
 for arc in docs_need:
     assert arc in names, f'终验失败: 缺文档 {arc}'
+# 5f3. zip 内 README 链接闭合（所有相对链接必须可解析——docs/ 前缀已重写为包内根级或绝对 URL）
+import posixpath as _pp
+for doc in ['README.md', 'README.zh-CN.md']:
+    text = z.read(doc).decode('utf-8')
+    for link in re.findall(r'\]\(([^)#h][^)]*)\)', text):
+        target = _pp.normpath(_pp.join(posixpath.dirname(doc), link))
+        assert target in names, f'终验失败: {doc} 相对链接 {link} → {target} 在包内不存在'
+print('  ✓ zip 内 README 相对链接全部闭合（MANUAL-INSTALL 指向包内文件，其余指 GitHub）')
 # 5f2. 截图齐备 + 文档引用闭合（zip 内 MANUAL-INSTALL 引用 ../figures/install/ 可解析）
 fig_arc = [n for n in names if n.startswith('figures/install/')]
 assert len(fig_arc) == len(fig_files), f'终验失败: 截图数不符 {len(fig_arc)}/{len(fig_files)}'
