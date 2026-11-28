@@ -60,12 +60,12 @@ for shell, tfm in [('acad25', 'net8.0'), ('acad26', 'net8.0'), ('acad27', 'net10
     shells[shell] = p
 print('  ✓ 三壳 dll: acad25/26/27（PE 头核验）')
 
-# server 主程序（包源）
-srv = f'{PKG_SRC}/server/CadMcp.Server.exe'
+# server 主程序（bin/Release 干净版——2026-11-28 事故修复：包源目录 dll 残留 0.1.3）
+srv = os.path.join('src', 'CadMcp.Server', 'bin', 'Release', 'net8.0', 'CadMcp.Server.exe')
 if not os.path.exists(srv):
-    print(f'断言失败: {srv} 不存在')
+    print(f'断言失败: {srv} 不存在 —— 先 dotnet build src/CadMcp.Server -c Release')
     sys.exit(1)
-print(f'  ✓ server: {srv}')
+print(f'  ✓ server: {srv}（bin/Release 干净版）')
 
 # 版本一致性（BridgeBootstrap 模板 + 代码常量）——XML 从代码模板生成，不依赖包源文件
 # 注意：包源 PackageContents.xml 会被 DLP 随机加密，故【不读源文件】，直接模板覆盖（DLP 免疫）
@@ -93,11 +93,24 @@ for arc, p in docs_need.items():
         sys.exit(1)
 print(f'  ✓ 用户文档 {len(docs_need)} 件')
 
+# 安装教程截图（MANUAL-INSTALL 内嵌图片——2026-11-28 新增，随包分发保证离线可读）
+FIG_DIR = 'docs/figures/install'
+fig_files = sorted(os.listdir(FIG_DIR)) if os.path.isdir(FIG_DIR) else []
+assert fig_files, f'断言失败: {FIG_DIR} 无截图 —— 安装文档图片缺失'
+# 文档内引用的图片必须全部存在（防文档改了图没跟上）
+import posixpath
+for doc in ['docs/en/MANUAL-INSTALL.md', 'docs/zh-CN/MANUAL-INSTALL.md']:
+    text = open(doc, encoding='utf-8').read()
+    for ref in re.findall(r'\.\./figures/install/([^)]+)\)', text):
+        assert os.path.exists(os.path.join(FIG_DIR, ref)), f'断言失败: {doc} 引用的截图 {ref} 不存在'
+print(f'  ✓ 安装截图 {len(fig_files)} 张（文档引用逐一核验）')
+
 # ---------- ② 组装分发文件映射 ----------
 print('=== 2. 组装分发文件 ===')
 arc_map = {}  # zip 内路径 -> 本地源路径（或 ('bytes', data)）
 
 # 2a. server/ 全量（exe + dll + deps + runtimeconfig + runtimes/，不含 pdb）
+# 注意：这一步只提供 bundle/ 等包源独有件；所有 bin/Release 有的文件都会被 2a2 覆盖
 for root, _, fs in os.walk(f'{PKG_SRC}/server'):
     for f in fs:
         if f.endswith('.pdb'):
@@ -105,6 +118,22 @@ for root, _, fs in os.walk(f'{PKG_SRC}/server'):
         p = os.path.join(root, f)
         rel = os.path.relpath(p, PKG_SRC).replace(os.sep, '/')  # server/xxx
         arc_map[rel] = p
+
+# 2a2. server 程序集全量覆盖为 bin/Release 干净版（2026-11-28 事故修复）
+# 事故：包源目录 CadMcp.Server.dll 残留 0.1.3（内嵌旧 PackageContents 模板），
+# 旧脚本只覆盖三壳 dll，导致最终包 XML 是 1.0.0 但 dll 内版本是 0.1.3，
+# 豆包 health 恢复文案显示 "v0.1.3"。此处以编译产物为准全量覆盖。
+release_dir = os.path.join('src', 'CadMcp.Server', 'bin', 'Release', 'net8.0')
+assert os.path.isdir(release_dir), f'断言失败: {release_dir} 不存在 —— 先 dotnet build -c Release'
+for root, _, fs in os.walk(release_dir):
+    for f in fs:
+        if f.endswith('.pdb'):
+            continue
+        p = os.path.join(root, f)
+        rel = 'server/' + os.path.relpath(p, release_dir).replace(os.sep, '/')
+        # bundle/ 是包源独有（bin/Release 没有），不覆盖
+        arc_map[rel] = p
+print('  ✓ server 程序集覆盖为 bin/Release 干净版（CadMcp.Server.dll 内嵌 1.0.0）')
 
 # 2b. 三壳 dll 覆盖为 bin/Release 干净版（覆盖包源旧件）
 for shell, tfm in [('acad25', 'net8.0'), ('acad26', 'net8.0'), ('acad27', 'net10.0')]:
@@ -129,6 +158,10 @@ for rel, p in {
 # 2e. 用户文档（wudi 拍板：放包里，离线可读）
 for arc, p in docs_need.items():
     arc_map[arc] = p
+
+# 2e2. 安装教程截图（MANUAL-INSTALL 引用 ../figures/install/，zip 内保持同构相对路径）
+for f in fig_files:
+    arc_map[f'figures/install/{f}'] = os.path.join(FIG_DIR, f)
 
 # 2f. manifest.json（对标 业界参考实现：自述版本/年份/校验）
 manifest = {
@@ -189,9 +222,24 @@ assert not leak, f'终验失败: 源码泄漏 {leak[:5]}'
 # 5e. 零 DLP 密文 XML
 xml_ok = all(z.read(n).startswith(b'\xef\xbb\xbf<?xml') for n in names if n.endswith('PackageContents.xml'))
 assert xml_ok, '终验失败: 存在非明文 XML'
+# 5e2. server dll 内嵌模板版本 == 打包版本（2026-11-28 事故防线）
+srv_dll = z.read('server/CadMcp.Server.dll')
+expected_xml = ('AppVersion="' + VERSION + '"').encode('utf-16le')
+assert expected_xml in srv_dll, f'终验失败: server dll 内嵌版本不是 {VERSION}（极可能是包源旧 dll 混入）'
+old_stamp = ('AppVersion="0.1.3"').encode('utf-16le')
+assert old_stamp not in srv_dll, '终验失败: server dll 残留 0.1.3 旧版本戳'
+print('  ✓ server dll 内嵌版本 = 1.0.0（无 0.1.3 残留）')
 # 5f. 用户文档齐备
 for arc in docs_need:
     assert arc in names, f'终验失败: 缺文档 {arc}'
+# 5f2. 截图齐备 + 文档引用闭合（zip 内 MANUAL-INSTALL 引用 ../figures/install/ 可解析）
+fig_arc = [n for n in names if n.startswith('figures/install/')]
+assert len(fig_arc) == len(fig_files), f'终验失败: 截图数不符 {len(fig_arc)}/{len(fig_files)}'
+for doc in ['MANUAL-INSTALL.md', 'MANUAL-INSTALL.zh-CN.md']:
+    text = z.read(doc).decode('utf-8')
+    for ref in re.findall(r'\.\./figures/install/([^)]+)\)', text):
+        assert f'figures/install/{ref}' in names, f'终验失败: {doc} 引用截图 {ref} 未随包'
+print('  ✓ 截图随包且文档引用闭合')
 # 5g. manifest 一致
 mf = json.loads(z.read('manifest.json'))
 assert mf['version'] == VERSION and len(mf['packedAutocadYears']) == 3
