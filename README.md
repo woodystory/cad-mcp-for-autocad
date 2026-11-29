@@ -6,6 +6,11 @@ Drive desktop AutoCAD from any MCP host (WorkBuddy, Claude, Codex, VS Code, and
 other MCP clients) — query drawings, create and modify entities, run batch edits
 with precise per-handle rollback, and extract device lists from layouts.
 
+> **Official sources**: this GitHub repository is the upstream. The
+> [Gitee repository](https://gitee.com/woodystory/cad-mcp-for-autocad) is the official
+> mirror (code and release assets synced). Any same-named repository or installer
+> found elsewhere is not published by the maintainer.
+
 **Status**: v1.0.0 — first public release. Read path (C-family) and write path
 (B-family batch editing with precise per-handle rollback) are both complete and
 verified: 187 automated tests, real-machine acceptance on AutoCAD
