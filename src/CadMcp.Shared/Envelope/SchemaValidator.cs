@@ -146,6 +146,8 @@ public static class ParamSchemas
         ["select_by_filter"] = new() { Required = new() { ["filter"] = "object" } },
         ["create_line"] = new() { Required = new() { ["p1"] = "object", ["p2"] = "object" } },
         ["create_circle"] = new() { Required = new() { ["center"] = "object", ["radius"] = "number" } },
+        ["create_3dface"] = new() { Required = new() { ["p1"] = "object", ["p2"] = "object", ["p3"] = "object" }, Optional = { ["p4"] = "object", ["layer"] = "string" } },   // v1.1 增量：三维面
+        ["create_line3d"] = new() { Required = new() { ["p1"] = "object", ["p2"] = "object" }, Optional = { ["layer"] = "string" } },   // v1.1 增量：真三维线段
         ["create_arc"] = new() { Required = new() { ["center"] = "object", ["radius"] = "number", ["start_angle"] = "number", ["end_angle"] = "number" } },
         ["create_polyline"] = new() { Required = new() { ["points"] = "array" } },
         ["create_spline"] = new() { Required = new() { ["points"] = "array" } },

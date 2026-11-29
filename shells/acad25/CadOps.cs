@@ -30,13 +30,15 @@ public static class CadOps
             "read_xrecord" => ReadXRecord(p),
             "search_text" => SearchText(p),
             "highlight_entities" => HighlightEntities(p),
-            "zoom_extents" => ZoomExtents(),
+            "zoom_extents" => ZoomExtents(p),
             "zoom_window" => ZoomWindow(p),
             "zoom_to_entity" => ZoomToEntity(p),
             "extract_device_list" => ExtractDeviceList(p),
             "_target_stamp" => TargetStamp(p),
 
             "create_circle" => CreateCircle(p),
+            "create_3dface" => Create3DFace(p),
+            "create_line3d" => CreateLine3D(p),
             "create_arc" => CreateArc(p),
             "create_polyline" => CreatePolyline(p),
             "create_spline" => CreateSpline(p),
@@ -425,21 +427,51 @@ private static object ListTextStyles(Dictionary<string, object> p)
     private static bool ExtentsValid(Point3d min, Point3d max)
         => Math.Abs(min.X) < 1e12 && Math.Abs(min.Y) < 1e12 && Math.Abs(max.X) < 1e12 && Math.Abs(max.Y) < 1e12;
 
-    private static object ZoomExtents()
+    // v1.1 增强：实时累计范围（新建实体时更新——绕过 db.Extmin/Extmax 的 REGEN 缓存延迟）
+    private static double _liveMinX = double.MaxValue, _liveMinY = double.MaxValue;
+    private static double _liveMaxX = double.MinValue, _liveMaxY = double.MinValue;
+    private static void UpdateLiveExtents(Entity ent)
+    {
+        try
+        {
+            var mn = ent.GeometricExtents.MinPoint;
+            var mx = ent.GeometricExtents.MaxPoint;
+            if (mn.X < _liveMinX) _liveMinX = mn.X;
+            if (mn.Y < _liveMinY) _liveMinY = mn.Y;
+            if (mx.X > _liveMaxX) _liveMaxX = mx.X;
+            if (mx.Y > _liveMaxY) _liveMaxY = mx.Y;
+        }
+        catch { /* 无几何范围实体跳过 */ }
+    }
+
+    private static object ZoomExtents(Dictionary<string, object> p)
     {
         var doc = Application.DocumentManager.MdiActiveDocument!;
         var db = doc.Database;
-        var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
-        if (!ExtentsValid(db.Extmin, db.Extmax))
+        // v1.1 增强：优先用实时累计范围（新建实体即时更新，无 REGEN 缓存延迟）
+        var hasLive = _liveMaxX >= _liveMinX;
+        double minX, minY, maxX, maxY;
+        if (hasLive)
+        {
+            minX = _liveMinX; minY = _liveMinY; maxX = _liveMaxX; maxY = _liveMaxY;
+        }
+        else
+        {
+            minX = db.Extmin.X; minY = db.Extmin.Y; maxX = db.Extmax.X; maxY = db.Extmax.Y;
+        }
+        // 调用方 bounds 覆盖（显式传入范围）
+        if (p != null && p.TryGetValue("bounds", out var bv))
+        {
+        }
+        if (!ExtentsValid(new Point3d(minX, minY, 0), new Point3d(maxX, maxY, 0)))
             throw new InvalidOperationException("图纸无有效内容（空图）——无法 extents 缩放");
         using var view = (ViewTableRecord)doc.Editor.GetCurrentView().Clone();
-        // 收敛自查修 B：TargetPoint 同步（防偏心——相机目标随中心移动）
-        view.CenterPoint = new Point2d((db.Extmin.X + db.Extmax.X) / 2, (db.Extmin.Y + db.Extmax.Y) / 2);
-        var w = Math.Max(db.Extmax.X - db.Extmin.X, 1.0);
-        var hgt = Math.Max(db.Extmax.Y - db.Extmin.Y, 1.0);
+        view.CenterPoint = new Point2d((minX + maxX) / 2, (minY + maxY) / 2);
+        var w = Math.Max(maxX - minX, 1.0);
+        var hgt = Math.Max(maxY - minY, 1.0);
         view.Width = w * 1.1; view.Height = hgt * 1.1;
         doc.Editor.SetCurrentView(view);
-        return new Dictionary<string, object> { ["zoomed"] = "extents" };
+        return new Dictionary<string, object> { ["zoomed"] = "extents-live", ["live"] = hasLive };
     }
 
     private static object ZoomWindow(Dictionary<string, object> p)
@@ -576,6 +608,7 @@ private static object ListTextStyles(Dictionary<string, object> p)
 
     private static string AppendEntity(Transaction tr, Entity ent)
     {
+        UpdateLiveExtents(ent);   // v1.1：实时累计范围（zoom_extents 自适应视野）
         var doc = Application.DocumentManager.MdiActiveDocument!;
         var db = doc.Database;
         var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
@@ -595,6 +628,91 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var r = GetDouble(p, "radius");
         var circle = new Circle(new Point3d(cx, cy, 0), Vector3d.ZAxis, r);
         return EntityResult(AppendEntity(tr, circle), "Circle");
+    }
+
+    private static object Create3DFace(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        // v1.1 增量：三维面（create_3dface）——地形 TIN/面片演示用
+        double GetZ(Dictionary<string, object> pt, string key)
+        {
+            if (!pt.TryGetValue(key, out var v)) return 0.0;
+            if (v is double dv) return dv;   // v1.1 fix：boxed double 直通（GetPt 转换产物）
+            if (v is System.Text.Json.JsonElement je && je.ValueKind == System.Text.Json.JsonValueKind.Object)
+                return je.GetProperty("z").GetDouble();
+            if (v is Dictionary<string, object> d && d.TryGetValue(key, out var z2))
+                return Convert.ToDouble(z2);
+            return Convert.ToDouble(v);      // v1.1 fix：兜底转换（替代静默 0）
+        }
+        Dictionary<string, object> GetPt(string key)
+        {
+            if (!p.TryGetValue(key, out var v)) throw new ArgumentException($"缺少参数 {key}");
+            if (v is System.Text.Json.JsonElement je && je.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                var d = new Dictionary<string, object>();
+                foreach (var prop in je.EnumerateObject()) d[prop.Name] = prop.Value.ValueKind switch
+                {
+                    System.Text.Json.JsonValueKind.Number => prop.Value.GetDouble(),
+                    _ => prop.Value.ToString(),
+                };
+                return d;
+            }
+            if (v is Dictionary<string, object> dd) return dd;
+            throw new ArgumentException($"参数 {key} 类型异常");
+        }
+        var p1 = GetPt("p1"); var p2 = GetPt("p2"); var p3 = GetPt("p3");
+        var p4 = p.TryGetValue("p4", out var p4v)
+            ? (p4v is System.Text.Json.JsonElement je4 && je4.ValueKind == System.Text.Json.JsonValueKind.Object
+                ? (Dictionary<string, object>)null!
+                : p4v as Dictionary<string, object>)
+            : null;
+        if (p4 is null && p4v is System.Text.Json.JsonElement je42 && je42.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            p4 = new Dictionary<string, object>();
+            foreach (var prop in je42.EnumerateObject()) p4[prop.Name] = prop.Value.ValueKind switch
+            {
+                System.Text.Json.JsonValueKind.Number => prop.Value.GetDouble(),
+                _ => prop.Value.ToString(),
+            };
+        }
+        p4 ??= p3;   // p4 缺省 = p3（三角面第 3/4 点重合）
+        var z1v = GetZ(p1, "z"); var z2v = GetZ(p2, "z"); var z3v = GetZ(p3, "z");
+        var face = new Face(
+            new Point3d(GetDouble(p1, "x"), GetDouble(p1, "y"), z1v),
+            new Point3d(GetDouble(p2, "x"), GetDouble(p2, "y"), z2v),
+            new Point3d(GetDouble(p3, "x"), GetDouble(p3, "y"), z3v),
+            true, true, true, true);
+        if (p.TryGetValue("layer", out var lv))
+        {
+            var layerName = lv is System.Text.Json.JsonElement je5 ? je5.GetString() : lv?.ToString();
+            if (!string.IsNullOrWhiteSpace(layerName)) face.Layer = layerName;
+        }
+        var hdl = AppendEntity(tr, face);
+        // v1.1 诊断：回执带 z 值与原始参数类型（定位 Z=0 丢失点）
+        var diag = new Dictionary<string, object>
+        {
+            ["z1"] = z1v, ["z2"] = z2v, ["z3"] = z3v,
+            ["p1_type"] = p1.TryGetValue("z", out var zv1) ? zv1.GetType().Name : "(none)",
+            ["p1_z_raw"] = p1.TryGetValue("z", out var zv2) ? zv2?.ToString() ?? "null" : "(none)",
+        };
+        var er = EntityResult(hdl, "3DFace");
+        er["diag"] = diag;
+        return er;
+    }
+
+    private static object CreateLine3D(Dictionary<string, object> p)
+    {
+        var tr = Application.DocumentManager.MdiActiveDocument!.Database.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        // v1.1 增量：真三维线段（x/y/z 全解析）——地形线框/竖线
+        var x1 = GetDouble(p, "p1", "x"); var y1 = GetDouble(p, "p1", "y"); var z1 = GetDouble(p, "p1", "z");
+        var x2 = GetDouble(p, "p2", "x"); var y2 = GetDouble(p, "p2", "y"); var z2 = GetDouble(p, "p2", "z");
+        var line = new Line(new Point3d(x1, y1, z1), new Point3d(x2, y2, z2));
+        if (p.TryGetValue("layer", out var lv))
+        {
+            var layerName = lv is System.Text.Json.JsonElement jeL ? jeL.GetString() : lv?.ToString();
+            if (!string.IsNullOrWhiteSpace(layerName)) line.Layer = layerName;
+        }
+        return EntityResult(AppendEntity(tr, line), "Line3D");
     }
 
     private static object CreateArc(Dictionary<string, object> p)

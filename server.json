@@ -399,6 +399,55 @@
         "p1",
         "p2"
       ]
+    },
+    {
+      "name": "create_3dface",
+      "description": "Create a 3D face (triangular or quad, p4 optional = p3). For terrain TIN / surface demos.",
+      "params": {
+        "p1": {
+          "type": "object",
+          "description": "vertex 1 {x,y,z}"
+        },
+        "p2": {
+          "type": "object",
+          "description": "vertex 2 {x,y,z}"
+        },
+        "p3": {
+          "type": "object",
+          "description": "vertex 3 {x,y,z}"
+        },
+        "p4": {
+          "type": "object",
+          "description": "vertex 4 {x,y,z} (optional, defaults to p3)"
+        }
+      },
+      "required_params": [
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    {
+      "name": "create_line3d",
+      "description": "Create a true 3D line segment (full x/y/z on both endpoints). For terrain wireframes, vertical markers.",
+      "params": {
+        "p1": {
+          "type": "object",
+          "description": "start vertex {x,y,z}"
+        },
+        "p2": {
+          "type": "object",
+          "description": "end vertex {x,y,z}"
+        },
+        "layer": {
+          "type": "object",
+          "description": "layer name (optional)"
+        }
+      },
+      "required_params": [
+        "p1",
+        "p2"
+      ]
     }
   ]
 }

@@ -7,7 +7,7 @@ namespace CadMcp.Tests;
 /// 设计文档变更忘改代码 → 此测试红。基准更新规则：改 SDP 命令表时同步更新此处名单并在 commit 注明。</summary>
 public class SdpRegistryAlignmentTests
 {
-    /// <summary>基准：SDP §7.3.2 命令表工具名（2026-11-20 取——共 42 条）</summary>
+    /// <summary>基准：SDP §7.3.2 命令表工具名（2026-11-20 取——共 44 条（v1.1 增量 create_3dface + create_line3d））</summary>
     private static readonly string[] SdpCommandTable =
     [
         "acad_health",
@@ -29,6 +29,8 @@ public class SdpRegistryAlignmentTests
         "acad_select_by_filter",
         "acad_create_line",
         "acad_create_circle",
+        "acad_create_3dface",   // v1.1 增量
+        "acad_create_line3d",   // v1.1 增量
         "acad_create_arc",
         "acad_create_polyline",
         "acad_create_spline",

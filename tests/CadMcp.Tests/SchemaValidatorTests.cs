@@ -26,7 +26,7 @@ public class SchemaValidatorTests
             Assert.True(ParamSchemas.All.ContainsKey(cmd), $"缺 schema 注册：{cmd}");
         // 42 池 + batch_execute（M3.1 编排命令——薄桥校验用，非 LLM 工具池成员）
         // 53 池（43 + 批A/B 十条新命令——M5 #31/33）+ batch_execute 编排（M3.1——薄桥校验用）
-        Assert.Equal(54, ParamSchemas.All.Count);
+        Assert.Equal(56, ParamSchemas.All.Count);
     }
 
     [Fact]

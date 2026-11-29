@@ -171,6 +171,20 @@ public sealed class CreateCircleCommand : IAcadCommand
     public McpResponse Execute(McpRequest req) => throw new NotImplementedException("M3.1 — SDP §7.1.3⑱⑳");
 }
 
+/// <summary>v1.1 增量 — create_3dface（B 族）：三维面（地形 TIN/面片）</summary>
+public sealed class Create3DFaceCommand : IAcadCommand
+{
+    public string Name => "create_3dface";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("v1.1 — 增量：分流到壳层 CadOps 真实现");
+}
+
+/// <summary>v1.1 增量 — create_line3d（B 族）：真三维线段（x/y/z 全解析）</summary>
+public sealed class CreateLine3DCommand : IAcadCommand
+{
+    public string Name => "create_line3d";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("v1.1 — 增量：分流到壳层 CadOps 真实现");
+}
+
 /// <summary>SDP 方法表 #24 — create_arc（B 族）</summary>
 public sealed class CreateArcCommand : IAcadCommand
 {

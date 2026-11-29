@@ -42,7 +42,7 @@ public class ConsistencySuiteTests
     [Fact]
     public void Class3_Registry_53_Present()
     {
-        Assert.Equal(54, ToolCommandRegistry.All.Count);
+        Assert.Equal(56, ToolCommandRegistry.All.Count);
     }
 
     // ===== 类 4：端到端锚点（D4Harness 真机——此处锚定组件齐备性）=====

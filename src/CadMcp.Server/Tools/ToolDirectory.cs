@@ -3,7 +3,7 @@ using CadMcp.Shared.Envelope;
 
 namespace CadMcp.Server.Tools;
 
-/// <summary>SDP §7.1.4③ — 54 工具目录条目（M2.0-D4：注册表驱动——D2 接 SDK 时映射为 McpServerTool）</summary>
+/// <summary>SDP §7.1.4③ — 56 工具目录条目（v1.1 增量 create_3dface）（M2.0-D4：注册表驱动——D2 接 SDK 时映射为 McpServerTool）</summary>
 public sealed class ToolDirectoryEntry
 {
     public required string Name { get; init; }           // acad_xxx（宿主可见名）
@@ -13,12 +13,12 @@ public sealed class ToolDirectoryEntry
     public required bool IsReadOnly { get; init; }
 }
 
-/// <summary>54 工具反射挂载：注册表驱动 + 族/只读属性推导（§4.6-C 方法表）</summary>
+/// <summary>56 工具反射挂载：注册表驱动 + 族/只读属性推导（§4.6-C 方法表）</summary>
 public static class ToolDirectory
 {
     private static readonly HashSet<string> BFamily = new()
     {
-        "select_by_filter", "create_line", "create_circle", "create_arc", "create_polyline",
+        "select_by_filter", "create_line", "create_line3d", "create_circle", "create_3dface", "create_arc", "create_polyline",
         "create_spline", "create_ellipse", "create_hatch", "create_text", "create_dimension",
         "create_block", "insert_block", "block_intersect", "set_layer_props", "modify_entity",
         "write_xdata", "add_group", "delete_group", "create_dwg", "create_dwg2",
@@ -53,6 +53,6 @@ public static class ToolDirectory
             .ToList();
     }
 
-    /// <summary>tools/list 完整性（V2）：54 条可见</summary>
-    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 54; }
+    /// <summary>tools/list 完整性（V2）：56 条可见</summary>
+    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 56; }
 }

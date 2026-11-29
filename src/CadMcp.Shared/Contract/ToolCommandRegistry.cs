@@ -30,6 +30,8 @@ public static class ToolCommandRegistry
         ["acad_select_by_filter"] = "select_by_filter",
         ["acad_create_line"] = "create_line",
         ["acad_create_circle"] = "create_circle",
+        ["acad_create_3dface"] = "create_3dface",   // v1.1 增量
+        ["acad_create_line3d"] = "create_line3d",   // v1.1 增量
         ["acad_create_arc"] = "create_arc",
         ["acad_create_polyline"] = "create_polyline",
         ["acad_create_spline"] = "create_spline",

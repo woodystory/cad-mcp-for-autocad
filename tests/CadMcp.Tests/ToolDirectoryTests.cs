@@ -7,18 +7,18 @@ namespace CadMcp.Tests;
 public class ToolDirectoryTests
 {
     [Fact]
-    public void Tools_List_54_Visible()
+    public void Tools_List_56_Visible()
     {
         Assert.True(ToolDirectory.VerifyCount(out var n));
-        Assert.Equal(54, n);
+        Assert.Equal(56, n);
     }
 
     [Fact]
-    public void Family_Split_C20_B34()
+    public void Family_Split_C20_B36()
     {
         var tools = ToolDirectory.Build();
         Assert.Equal(20, tools.Count(t => t.Family == "C"));
-        Assert.Equal(34, tools.Count(t => t.Family == "B"));
+        Assert.Equal(36, tools.Count(t => t.Family == "B"));
     }
 
     [Fact]

@@ -10,7 +10,7 @@ public class ToolCommandMapTests
     [Fact]
     public void Registry_Has_53_Entries()
     {
-        Assert.Equal(54, ToolCommandRegistry.All.Count);
+        Assert.Equal(56, ToolCommandRegistry.All.Count);
     }
 
     [Fact]
