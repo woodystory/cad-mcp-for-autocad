@@ -19,11 +19,16 @@
 
 ### Download
 
-| Source | When to use |
-|---|---|
-| **GitHub Releases** (primary) | `github.com/<you>/cad-mcp-for-autocad/releases` — direct link works for most networks |
-| **GitHub + proxy prefix** | if download stalls, prepend `https://gh-proxy.com/` to the release asset URL |
-| **Gitee mirror** | `gitee.com/<you>/cad-mcp-for-autocad/releases` — full mirror, China-direct |
+| Source | Download URL | When to use |
+|---|---|---|
+| **GitHub Releases** (primary) | https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0 | direct link works for most networks — browse the Release page first |
+| **GitHub direct** (zip) | https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | skip the page, download immediately |
+| **GitHub + proxy prefix** | https://gh-proxy.com/https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | use this if the direct link stalls or times out |
+| **Gitee mirror** | https://gitee.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | China-direct, usually faster |
+
+The asset name is `cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip`; for a later release,
+replace `v1.0.0` in the URL and the date stamp in the file name. The `.sha256` sidecar sits
+in the same Release — appending `.sha256` to any `.zip` URL above also works.
 
 Each release ships a `.sha256` sidecar for integrity verification:
 

@@ -19,11 +19,14 @@
 
 ### 下载
 
-| 来源 | 使用场景 |
-|---|---|
-| **GitHub Releases**（主） | 直连可用时优先 |
-| **GitHub + 加速前缀** | 下载卡顿时在附件 URL 前加 `https://gh-proxy.com/` |
-| **Gitee 镜像** | 国内直连备用 |
+| 来源 | 下载地址 | 使用场景 |
+|---|---|---|
+| **GitHub Releases**（主） | https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0 | 直连可用时优先，先看 Release 页 |
+| **GitHub 直链**（zip） | https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | 不想翻页，点开即下 |
+| **GitHub + 加速前缀** | https://gh-proxy.com/https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | 直连卡顿或超时时换这条 |
+| **Gitee 镜像** | https://gitee.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | 国内直连优先，速度通常更快 |
+
+下载文件名固定为 `cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip`；换版本时把地址里的 `v1.0.0` 与文件名中的日期戳替换掉即可。校验文件也可直取：在上面任意 `.zip` 地址末尾补 `.sha256`。
 
 每个 Release 附 `.sha256` sidecar，可校验完整性：
 
