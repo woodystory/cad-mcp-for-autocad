@@ -239,7 +239,7 @@ After configuring, send 「检查AutoCAD连接」. The first attempt asks you to
 
 Draw, read drawings, and query the tool list in plain language — the two demos below
 draw 4 shapes and extract all properties (color/layer/geometry), and answer
-"how many tools do you have" with the full 54-tool categorized list:
+"how many tools do you have" with the full categorized tool list:
 
 ![Trae draw+read demo](../figures/install/Trae-04-demo-开始使用.png)
 

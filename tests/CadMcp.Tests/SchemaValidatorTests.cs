@@ -7,7 +7,7 @@ namespace CadMcp.Tests;
 public class SchemaValidatorTests
 {
     [Fact]
-    public void All_54_Commands_Have_Schema_Registered()
+    public void All_Commands_Have_Schema_Registered()
     {
         // 方法表 42 条逐一注册（§7.3.0 登记表权威值）
         var expected = new[] {

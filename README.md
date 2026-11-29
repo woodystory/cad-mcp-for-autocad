@@ -21,7 +21,7 @@ Three stages, one direction of dependency:
 └────────────┬─────────────┘
              │ MCP protocol (stdio)
 ┌────────────▼─────────────┐
-│ CadMcp.Server            │  54-tool catalog + validation gates
+│ CadMcp.Server            │  56-tool catalog + validation gates
 │  (this repo, net8.0)     │
 └────────────┬─────────────┘
              │ Named Pipes, JSON envelope per command
