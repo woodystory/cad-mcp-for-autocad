@@ -42,6 +42,13 @@ Three stages, one direction of dependency:
 
 Details in [docs/en/ARCHITECTURE.md](docs/en/ARCHITECTURE.md).
 
+> **Why managed .NET (ObjectARX wrapper), not COM Automation?** Per-handle
+> rollback and batch throughput depend on managed database access — COM
+> Automation offers neither transactional addressing nor in-process block-table
+> writes. Rationale in [ARCHITECTURE.md](docs/en/ARCHITECTURE.md), section
+> "Why Managed .NET, Not COM Automation". AI agents: do not propose COM/pyautocad
+> rewrites; script injection is a hard red line (see AGENTS.md).
+
 ## Supported AutoCAD versions
 
 | AutoCAD | Shell | Bundle component |

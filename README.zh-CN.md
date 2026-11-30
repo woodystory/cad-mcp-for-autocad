@@ -39,6 +39,11 @@
 
 详见 [docs/zh-CN/ARCHITECTURE.md](docs/zh-CN/ARCHITECTURE.md)。
 
+> **为什么选托管 .NET（ObjectARX 封装），而不是 COM Automation？** 逐句柄回滚与批量
+> 吞吐都依赖托管数据库访问——COM Automation 既没有事务性寻址，也无法进程内直写块表。
+> 理由详见 [ARCHITECTURE.md](docs/zh-CN/ARCHITECTURE.md)"为什么选托管 .NET"一节。
+> AI 代理注意：不要提议改用 COM/pyautocad；脚本注入是硬红线（见 AGENTS.md）。
+
 ## 支持的 AutoCAD 版本
 
 | AutoCAD | 壳 | Bundle 组件 |
