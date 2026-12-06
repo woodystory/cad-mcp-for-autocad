@@ -9,7 +9,7 @@
 > **官方源**：本 GitHub 仓库为上游主仓；[Gitee](https://gitee.com/woodystory/cad-mcp-for-autocad)
 > 为国内官方镜像（代码与发布附件同步）。除此之外的同名仓库或安装包，均非本人发布。
 
-**当前状态**：v1.0.0——首个公开发布版本。读取路径（C 族）与写入路径（B 族
+**当前状态**：v1.0.1。读取路径（C 族）与写入路径（B 族
 批量编辑+精确逐句柄回滚）均已完成并验证：187 个自动化测试、AutoCAD
 2025/2026/2027 三版本真机验收、151 op 批量回滚零痕迹。
 
@@ -91,7 +91,7 @@ dotnet build shells/acad26 -p:AcadCADDir="C://Program Files//Autodesk//AutoCAD 2
 | `contract/` | 线协议 schema（JSON envelope） |
 | `scripts/` | 打包与 VM 验证脚本 |
 
-发布物（zip + sha256）在 [Releases](../../releases) 页，不在仓库文件树。
+发布物（zip + sha256）在 [Releases](https://github.com/woodystory/cad-mcp-for-autocad/releases) 页，不在仓库文件树。
 
 ## 商标声明
 

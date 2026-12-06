@@ -36,8 +36,8 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
-VERSION = '1.0.0'
-STAMP = '20261128'
+VERSION = '1.0.1'
+STAMP = '20261206'
 OUT_NAME = f'cad-mcp-for-autocad-v{VERSION}-{STAMP}-win-x64.zip'
 OUT_ZIP = os.path.join(ROOT, OUT_NAME)
 OUT_SHA = OUT_ZIP + '.sha256'
@@ -73,7 +73,7 @@ src = open('src/CadMcp.Server/Bootstrap/BridgeBootstrap.cs', encoding='utf-8').r
 m = re.search(r'PackageContentsXml => \$\$"""\n(.*?)\n"""', src, re.S)
 assert m, '断言失败: BridgeBootstrap 里找不到 PackageContentsXml 模板'
 ver = re.search(r'public const string BridgeVersion = "([^"]+)"', src).group(1)
-assert ver == VERSION, f'BridgeVersion={ver} 与打包版本 {VERSION} 不一致'
+assert ver == VERSION, f'BridgeVersion={ver} 与打包版本 {VERSION} 不一致 —— 先更新 BridgeBootstrap.cs 的 BridgeVersion 常量'
 xml_bytes = b'\xef\xbb\xbf' + (m.group(1).replace('{{BridgeVersion}}', ver) + '\n').encode('utf-8')
 assert xml_bytes.startswith(b'\xef\xbb\xbf<?xml'), '断言失败: 生成的 XML 模板异常'
 print(f'  ✓ XML 模板（AppVersion={ver}，与代码同源，DLP 免疫——不读包源 XML）')

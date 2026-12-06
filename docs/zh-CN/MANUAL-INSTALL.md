@@ -4,7 +4,7 @@
 > 四者均以**本地 stdio MCP server** 方式接入 CAD-MCP——无审核、无市场流程，每种约两分钟。
 > 全程无需代码：下载解压 → 宿主里粘一段配置 → 重启 AutoCAD，即可对话操作 CAD。
 > **直接跳到你用的宿主章节**——每章都是完整流程，从解压到开始使用一页读完。
-> 英文版：[en/MANUAL-INSTALL.md](en/MANUAL-INSTALL.md)
+> 英文版：[en/MANUAL-INSTALL.md](../en/MANUAL-INSTALL.md)
 
 ## 快速导航
 

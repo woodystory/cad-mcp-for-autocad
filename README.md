@@ -11,7 +11,7 @@ with precise per-handle rollback, and extract device lists from layouts.
 > mirror (code and release assets synced). Any same-named repository or installer
 > found elsewhere is not published by the maintainer.
 
-**Status**: v1.0.0 — first public release. Read path (C-family) and write path
+**Status**: v1.0.1 — Read path (C-family) and write path
 (B-family batch editing with precise per-handle rollback) are both complete and
 verified: 187 automated tests, real-machine acceptance on AutoCAD
 2025/2026/2027, 151-op batch rollback with zero residue.

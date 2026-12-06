@@ -3,7 +3,8 @@
   "name": "io.github.woodystory/cad-mcp-for-autocad",
   "title": "CAD-MCP for AutoCAD",
   "description": "Drive desktop AutoCAD from any MCP host: query, create, batch-edit, extract device lists.",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "websiteUrl": "https://github.com/woodystory/cad-mcp-for-autocad/releases",
   "repository": {
     "url": "https://github.com/woodystory/cad-mcp-for-autocad",
     "source": "github"
@@ -15,7 +16,7 @@
       "autocadVersions": ["2025", "2026", "2027"],
       "transport": "stdio",
       "toolCount": 56,
-      "downloadPage": "https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0",
+      "downloadPage": "https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.1",
       "note": "Windows x64 zip distribution; no npm/pypi/oci package. Install from the releases page."
     }
   }
