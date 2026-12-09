@@ -117,9 +117,13 @@ public class TargetResolverTests : IDisposable
     [Fact]
     public void Bad_Json_File_Treated_As_Orphan()
     {
+        // #50 守卫（2026-12-09 回灌 gstarsoft 12-08 修复）：坏 JSON（读/解析失败）不再立即删——并发窗口防误杀活实例
+        // （TargetResolver 读失败跳过不删；真坏文件残留由人工/下轮处置）。改为断言：不抛异常+不进结果集。
         File.WriteAllText(Path.Combine(_dir, "cad-mcp-autocad-7777.json"), "{broken json");
-        _resolver.ListAvailable();
-        Assert.False(File.Exists(Path.Combine(_dir, "cad-mcp-autocad-7777.json")));
+        var ex = Record.Exception(() => _resolver.ListAvailable());
+        Assert.Null(ex);
+        // 文件保留（跳过语义）；若产品未来改回删除语义，此断言同步翻转为 False。
+        Assert.True(File.Exists(Path.Combine(_dir, "cad-mcp-autocad-7777.json")), "坏 JSON 跳过不删（防误杀并发窗口，#50）");
     }
 
     [Fact]

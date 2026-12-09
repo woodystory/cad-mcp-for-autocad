@@ -34,8 +34,12 @@ public TargetResolver(string? discoveryDir = null)
 
         foreach (var file in Directory.GetFiles(_discoveryDir, "cad-mcp-autocad-*.json"))
         {
-            // ⑪ 孤儿清理前置：坏 JSON 直接删（解析失败=损坏残留）
+            // ⑪ 孤儿清理前置：坏 JSON 判定。#50 守卫（2026-12-09 回灌 gstarsoft 12-08 修复）：读失败 ≠ 坏文件——
+            // 并发窗口（Write 的 tmp→Replace 与 ReadAllText 相撞）会让健康文件瞬时读抛 IOException，误删活实例
+            // （gcad 341 套件实测：Orphan live 被并发 ListAvailable 摘走，"活实例应保留"偶发挂）。语义改为：
+            // 读/解析失败=跳过不删（保守——真坏文件下轮枚举仍走此路径）。空壳（解析成功但 Token 空）=确定性损坏，维持删除。
             DiscoveryInfo? info;
+            bool readFailed = false;
             try
             {
                 info = System.Text.Json.JsonSerializer.Deserialize<DiscoveryInfo>(
@@ -44,12 +48,13 @@ public TargetResolver(string? discoveryDir = null)
             }
             catch
             {
-                TryDelete(file);   // 坏文件=孤儿（⑪）
-                continue;
+                readFailed = true;
+                info = null;
+                continue;   // 读失败跳过——不删（并发窗口防误杀活实例，#50）
             }
             if (info is null || string.IsNullOrEmpty(info.Token))
             {
-                TryDelete(file);   // 空壳=孤儿
+                if (!readFailed) TryDelete(file);   // 空壳=孤儿（确定性损坏才删）
                 continue;
             }
 
