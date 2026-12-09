@@ -1,0 +1,28 @@
+{
+  "author": "woodystory",
+  "authorUrl": "https://github.com/woodystory",
+  "description": "Drive desktop AutoCAD from any MCP host — query drawings, modify entities, and run batch edits with precise per-handle rollback.",
+  "homepage": "https://github.com/woodystory/cad-mcp-for-autocad",
+  "icon": "📐",
+  "identifier": "woodystory-cad-mcp-for-autocad",
+  "localizations": [
+    {
+      "description": "让 WorkBuddy、Claude、Codex 等任意 MCP 宿主直接驱动桌面 AutoCAD——读图、改图、批量编辑，按 handle 精确回滚。",
+      "locale": "zh-CN",
+      "name": "面向 AutoCAD 的 CAD-MCP"
+    }
+  ],
+  "name": "CAD-MCP for AutoCAD",
+  "tags": [
+    "autocad",
+    "cad",
+    "dwg",
+    "mcp",
+    "automation",
+    "objectarx",
+    "dotnet",
+    "batch-editing",
+    "rollback"
+  ],
+  "version": "1.0.1"
+}
