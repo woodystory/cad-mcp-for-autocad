@@ -21,7 +21,7 @@ public class McpServerHostTests
         var meta = McpServerHost.BuildInitializeMetadata(new DwgMcpConfig());
         Assert.True(meta.ContainsKey("supported_versions"));
         Assert.Equal("stdio", meta["transport"]);
-        Assert.True((bool)meta["readonly"]!);
+        Assert.False((bool)meta["readonly"]!);           // 默认可写=发布语义（2026-12-05 对齐 gstarsoft）
     }
 
     [Fact]

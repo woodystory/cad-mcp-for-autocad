@@ -104,10 +104,10 @@ public class DwgMcpConfigTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_ReadOnly_True_SendCode_False()
+    public void Defaults_ReadOnly_False_SendCode_False()
     {
         var cfg = DwgMcpConfig.Load([], null);
-        Assert.True(cfg.ReadOnlyPolicy);                 // C 用例期只读默认
+        Assert.False(cfg.ReadOnlyPolicy);                // 发布语义默认可写（2026-12-05 对齐 gstarsoft；DWGMCP_READONLY=true 可收紧）
         Assert.False(cfg.SendCodeEnabled);               // send_code 恒关
         Assert.Equal(["2025", "2026", "2027"], cfg.SupportedVersions);
     }

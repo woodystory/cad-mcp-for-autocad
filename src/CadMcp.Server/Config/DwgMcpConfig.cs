@@ -7,7 +7,7 @@ public sealed class DwgMcpConfig
 {
     public string Transport { get; set; } = "stdio";                 // stdio | http
     public int HttpPort { get; set; } = 8791;
-    public bool ReadOnlyPolicy { get; set; } = true;                 // 只读模式（C 用例期=true）
+    public bool ReadOnlyPolicy { get; set; } = false;                // 只读模式（默认可写=发布语义，2026-12-05 对齐 gstarsoft 修复；DWGMCP_READONLY=true/--readonly true 可收紧）
     public bool SendCodeEnabled { get; set; } = false;               // 恒 false（v1.0）
     public string[] SupportedVersions { get; set; } = ["2025", "2026", "2027"];
     public int ResponseBudgetBytes { get; set; } = 1_500_000;        // 回执预算（90MB 流式上限内的响应切片）
@@ -62,8 +62,26 @@ public sealed class DwgMcpConfig
 
     private static string? FindConfigFile()
     {
-        foreach (var cand in new[] { "dwgmcp.server.json", Path.Combine("config", "dwgmcp.server.json") })
-            if (File.Exists(cand)) return cand;
+        // 候选序：CWD（向后兼容）→ exe 同目录（E-05 同款修复移植，2026-12-05：宿主 spawn 的 CWD
+        // 不可控——WorkBuddy 连接器代理等宿主不保证 CWD=exe 目录，文件层配置须在 exe 目录兜底可被发现）。
+        var dirs = new List<string> { ".", AppContext.BaseDirectory };
+        var exeDir = Path.GetDirectoryName(Environment.ProcessPath);
+        if (!string.IsNullOrEmpty(exeDir)) dirs.Add(exeDir);
+        return FindConfigFileIn(dirs);
+    }
+
+    /// <summary>按候选目录序搜索配置文件（可注入目录序——单测友好；命中即返回首个）</summary>
+    public static string? FindConfigFileIn(IEnumerable<string> baseDirs)
+    {
+        foreach (var dir in baseDirs)
+        {
+            if (string.IsNullOrWhiteSpace(dir)) continue;
+            foreach (var rel in new[] { "dwgmcp.server.json", Path.Combine("config", "dwgmcp.server.json") })
+            {
+                var cand = Path.Combine(dir, rel);
+                if (File.Exists(cand)) return cand;
+            }
+        }
         return null;
     }
 }
