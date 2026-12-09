@@ -71,5 +71,9 @@ docs/research/
 docs/lessons.md
 docs/INDEX.md
 
+# ===== 灾备 bundle 与调研压缩包（改史前安全网/本地归档，只本地） =====
+docs/backup/
+docs/research.7z
+
 # ===== 本机构建参数（不提交）=====
 scripts/build-local.notes.txt
