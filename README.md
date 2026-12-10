@@ -1,5 +1,8 @@
 # CAD-MCP for AutoCAD
 
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/woodystory/cad-mcp-for-autocad)
+
+
 > 中文文档: [README.zh-CN.md](README.zh-CN.md)
 
 Drive desktop AutoCAD from any MCP host (WorkBuddy, Claude, Codex, VS Code, and

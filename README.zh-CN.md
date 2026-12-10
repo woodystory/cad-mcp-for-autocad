@@ -1,5 +1,8 @@
 # CAD-MCP for AutoCAD
 
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/woodystory/cad-mcp-for-autocad)
+
+
 > **中文版** ｜ English: [README.md](README.md)
 
 通过标准 MCP 协议，让任何 MCP 宿主（WorkBuddy、Claude、Codex、VS Code 等）
