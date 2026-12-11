@@ -17,6 +17,20 @@ public sealed class BridgeAIFunction : AIFunction
 {
     /// <summary>M5-#25 会话绑定状态：health 成功后记录（document_id+pid）——写命令 target 自动注入源</summary>
     internal static (string DocumentId, int Pid)? SessionBinding;
+
+    /// <summary>#54③（2026-12-11）最后清除原因（诊断用——stale 对账/health 失败解绑/正常覆盖）</summary>
+    internal static string? SessionBindingClearedReason;
+
+    /// <summary>
+    /// #54③ 绑定失效清除——两条触发链：①senderFactory 绑定对账（SessionBinding.Pid ≠ Resolve 命中 pid）
+    /// ②health 派发失败（绑定实例死了 health 必失败——失败即解绑，给下次 health 重建新绑定的窗口）。
+    /// 原缺陷：绑定永不过期，杀绑定实例后不自动重绑幸存实例，须全家重启。
+    /// </summary>
+    internal static void ClearSessionBinding(string reason)
+    {
+        SessionBinding = null;
+        SessionBindingClearedReason = reason;
+    }
     private readonly ToolDirectoryEntry _entry;
     private readonly DwgMcpConfig _cfg;
     private readonly Func<LoggedCall.ISendBoundAsync> _senderFactory;
@@ -167,6 +181,11 @@ public sealed class BridgeAIFunction : AIFunction
         }
         catch (Exception ex)
         {
+            // #54③ health 失败即解绑：绑定实例死了 health 派发必失败（CONNECT_TIMEOUT/TARGET_LOST 等）——
+            // 清除 stale 绑定给下次 health 重建窗口（原缺陷：绑定 sticky 须全家重启）。
+            // 只在 health 命令清——其他命令失败可能是参数/闸原因，与绑定存活性无关。
+            if (_entry.BridgeCommand == "health")
+                ClearSessionBinding($"health failed: {ex.GetType().Name}");
             // 派发层意外异常 → 错误作为结果（三段式）
             return ValueTask.FromResult<object?>(new Dictionary<string, object>
             {

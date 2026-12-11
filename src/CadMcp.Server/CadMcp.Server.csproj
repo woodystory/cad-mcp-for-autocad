@@ -18,6 +18,13 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- #54③：测试项目访问 internal 会话绑定状态（SessionBindingRebindTests） -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>CadMcp.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <Target Name="CopyBridgeBundle" AfterTargets="Publish">
     <ItemGroup>
       <!-- #51：三壳 bundle 全量拷贝（此前只拷 acad25——#48 三壳落地时漏改，publish 永远只有 acad25，

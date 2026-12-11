@@ -26,9 +26,18 @@ public static class McpToolFactory
                 //（此前拼接 BuildRecovery「请启动 AutoCAD」与 recovery「请重启」打架——用户实测混乱根源之二）
                 throw new InvalidOperationException("TARGET_NOT_FOUND: 未发现 CAD 薄桥（无运行实例且无加载记录）");
             // M5-#25 会话绑定注入：health 捕获的 document_id+pid → Owner（薄桥锁内复验消费）
+            // #54③（2026-12-11）绑定对账：SessionBinding.Pid ≠ 本次 Resolve 命中实例 → stale 绑定
+            //（原缺陷：绑定实例死了、Resolve 命中幸存实例，旧 owner 照样注入——target.pid 指向死实例，
+            // 且静态绑定永不过期，唯一出路全家重启）。对账不符即清绑定（owner=null 发本次），
+            // 本次命令以无绑定模式直发命中实例（写命令走 TARGET_UNCONFIRMED 语义 → health 重建新绑定）。
             LoggedCall.TargetBindingOwner? owner = null;
             if (BridgeAIFunction.SessionBinding is { } sb)
-                owner = new LoggedCall.TargetBindingOwner { Pid = sb.Pid.ToString(), DocumentId = sb.DocumentId };
+            {
+                if (sb.Pid == r.Match.Pid)
+                    owner = new LoggedCall.TargetBindingOwner { Pid = sb.Pid.ToString(), DocumentId = sb.DocumentId };
+                else
+                    BridgeAIFunction.ClearSessionBinding($"stale: binding pid={sb.Pid} ≠ resolved pid={r.Match.Pid}");
+            }
             return PluginClient.FromDiscovery(r.Match, owner);
         };
 
