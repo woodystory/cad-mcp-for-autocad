@@ -36,8 +36,8 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
-VERSION = '1.0.1'
-STAMP = '20261206'
+VERSION = '1.0.2'
+STAMP = '20261211'
 OUT_NAME = f'cad-mcp-for-autocad-v{VERSION}-{STAMP}-win-x64.zip'
 OUT_ZIP = os.path.join(ROOT, OUT_NAME)
 OUT_SHA = OUT_ZIP + '.sha256'

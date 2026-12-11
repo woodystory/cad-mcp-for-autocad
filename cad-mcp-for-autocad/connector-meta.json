@@ -7,7 +7,7 @@
   "description_en": "Drive AutoCAD with natural language: query drawing entities, draw and modify geometry, batch-edit with rollback, and extract device lists.",
   "source": "cad-mcp-for-autocad",
   "type": "mcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "examples_zh": [
     "查看当前图纸里有多少个实体",
     "在 (100,100) 画一条到 (200,200) 的直线",
