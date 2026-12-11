@@ -41,7 +41,7 @@ pyautocad 或任何脚本注入路径（后者本身是红线 1）——
 ## 验证命令
 
 ```bash
-dotnet test                    # 全量 78 测试（模拟环境）
+dotnet test                    # 全量 230 测试（模拟环境；2026-12-11 口径，含 #52/#54 回灌 42 条）
 dotnet build shells/acad25     # 壳构建（引用本机 AutoCAD 2025 dll）
 dotnet publish shells/acad25 -c Release -o shells/acad25/bundle/Contents   # 发布
 ```
