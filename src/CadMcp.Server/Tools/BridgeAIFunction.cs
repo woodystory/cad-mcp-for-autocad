@@ -73,7 +73,9 @@ public sealed class BridgeAIFunction : AIFunction
                 // 四态判定收口在 BridgeBootstrap.BuildTargetNotFoundRecovery（纯函数，可单测）；
                 // Skip 稳态 + trust 异常（用户实测场景：组件早装好、CAD 后开）→ 三步全序防 SECURELOAD 拦截。
                 var lr = Bootstrap.BridgeBootstrap.LastResult;
-                var tr = Bootstrap.BridgeTrust.LastResult;
+                // #54① 折返复核：TARGET_NOT_FOUND 命中时当场重跑 trust 补写（Deferred 补写窗口缺陷——
+                // stdio 按轮次回收可能永远等不到"下次启动"；CAD 已关则此处当场补齐，还开则幂等 Deferred）
+                var tr = Bootstrap.BridgeTrust.EnsureRecovered();
                 var recovery = Bootstrap.BridgeBootstrap.BuildTargetNotFoundRecovery(lr, tr);
                 var err = new Dictionary<string, object>
                 {
@@ -98,7 +100,7 @@ public sealed class BridgeAIFunction : AIFunction
                 var lr = Bootstrap.BridgeBootstrap.LastResult;
                 if (lr is not null && lr.Action == "Degraded")
                     receipt["bridge_bootstrap"] = lr.Summary;
-                var tr = Bootstrap.BridgeTrust.LastResult;
+                var tr = Bootstrap.BridgeTrust.EnsureRecovered();   // #54① 折返复核（health 命中同样补写）
                 if (tr is not null && !tr.IsOk)
                     receipt["bridge_trust"] = tr.Summary;
             }

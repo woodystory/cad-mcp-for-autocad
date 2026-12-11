@@ -22,10 +22,23 @@ namespace CadMcp.Server.Bootstrap;
 ///
 /// 约束：AutoCAD 运行时会把内存中的系统变量在退出时回写注册表，覆盖我们的写入——
 /// 因此 acad.exe 在跑时一律 Deferred，由下次 server 启动（用户关掉 CAD 后重连）补齐。
+///
+/// #54①（2026-12-11）——Deferred 补写窗口缺陷：stdio server 按对话轮次回收重启，若用户每轮对话时
+/// CAD 都开着，Deferred 永远不被补写（"下次启动补齐"依赖用户先关 CAD 再触发连接器的操作顺序，
+/// 指引到了但流程不自愈）。修复 = <see cref="EnsureRecovered"/> 折返复核：TARGET_NOT_FOUND/health
+/// 命中时进程内当场重跑（IsAcadRunning 守卫天然幂等：CAD 已关→补写成功；还开着→仍 Deferred 无副作用），
+/// 进程级单次防重。
+///
+/// 守卫（gcad 同源回灌，2026-12-08 上传内容审计）：本文件与 gstarsoft 版单源同构，gcad 侧的家族路由是
+/// 「本机无浩辰 → 落到 acad 分支」，本包同理存在"误改另一家族设置"的理论面——acad 包内恒带 AutoCAD
+/// bundle，此守卫在 acad 包中恒通过（防御性对齐，两侧文件逐字节同源审计依赖）。
 /// </summary>
 public static class BridgeTrust
 {
     public static TrustResult? LastResult { get; private set; }
+
+    /// <summary>#54①——EnsureRecovered 进程级单次防重（复核成功或已 Ok 后不再重复跑注册表写入）</summary>
+    private static bool _recovered;
 
     public sealed record TrustResult(string Action, string Detail)
     {
@@ -36,6 +49,7 @@ public static class BridgeTrust
             "Trusted" => "已将 ApplicationPlugins 加入 AutoCAD 受信任位置（含子目录，重启 AutoCAD 生效）",
             "AlreadyTrusted" => "AutoCAD 受信任位置已包含 ApplicationPlugins",
             "SecureLoadOff" => "SECURELOAD=0（安全加载已关闭），未签名 DLL 不会被拦，无需写信任路径",
+            "NoBundle" => "包内无 AutoCAD bundle（本包不面向 AutoCAD），未改动本机 AutoCAD 受信任位置",
             "Deferred" => "AutoCAD 正在运行，已跳过受信任位置写入（CAD 退出会回写注册表覆盖）。请关闭 AutoCAD 后重新触发连接器，即自动补齐；或手动：选项→文件→受信任的位置→添加 " + TrustTargetDir,
             "NoProfile" => "未找到 AutoCAD 用户配置（HKCU\\Software\\Autodesk\\AutoCAD\\R*）。请手动添加受信任位置：" + TrustTargetDir,
             "Failed" => "写入受信任位置失败：" + Detail,
@@ -51,9 +65,23 @@ public static class BridgeTrust
     /// <summary>写入受信任位置的实际条目形式——末尾 <c>\...</c> 表示"以及所有子文件夹"</summary>
     public static string TrustEntry => TrustTargetDir.TrimEnd('\\') + @"\...";
 
+    /// <summary>
+    /// 包内是否分发 AutoCAD bundle（server 目录下的 <c>bundle/</c> 子目录）。
+    /// 与 <see cref="BridgeBootstrap.EnsureBridgeInstalled"/> 的跳过条件同源——bundle 是「本包确实为 AutoCAD 装东西」的唯一结构证据。
+    /// </summary>
+    public static bool HasPackagedAcadBundle(string serverDir) =>
+        Directory.Exists(Path.Combine(serverDir, "bundle"));
+
     /// <summary>入口：server 启动时调用（紧随 BridgeBootstrap 之后——先装文件，再解决信任）</summary>
-    public static TrustResult EnsureTrusted()
+    public static TrustResult EnsureTrusted(string? serverDir = null)
     {
+        // ① 包内无 AutoCAD bundle → 本次启动不碰本机 AutoCAD 的任何设置（gcad 同源守卫，见类注释）
+        if (!HasPackagedAcadBundle(serverDir ?? AppContext.BaseDirectory))
+        {
+            LastResult = new TrustResult("NoBundle", "server 目录无内嵌 AutoCAD bundle");
+            return LastResult;
+        }
+
         if (IsAcadRunning())
         {
             LastResult = new TrustResult("Deferred", "acad.exe running");
@@ -183,6 +211,21 @@ public static class BridgeTrust
         if (a.EndsWith("...", StringComparison.Ordinal))
             a = a[..^3].TrimEnd('\\', '.');
         return string.Equals(a, target.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// #54① 折返复核——TARGET_NOT_FOUND/health 命中时进程内当场重跑 EnsureTrusted。
+    /// 修复 Deferred 补写窗口缺陷：启动期 CAD 在跑 → Deferred；用户随后关 CAD 再发消息时，
+    /// 此处当场补写成功，不再依赖"下次 server spawn"（stdio 按轮次回收，可能永远等不到）。
+    /// IsAcadRunning 守卫天然幂等：CAD 还开着 → 仍 Deferred（不写，防退出回写覆盖）→ 无副作用；
+    /// 进程级单次防重（Ok/复核后置位），避免每工具调用都打注册表。
+    /// </summary>
+    public static TrustResult? EnsureRecovered()
+    {
+        if (_recovered) return LastResult;
+        _recovered = true;
+        if (LastResult is { } prev && prev.IsOk) return prev;   // 启动期已就绪，零开销直通
+        return EnsureTrusted();
     }
 
     private static bool IsAcadRunning()
