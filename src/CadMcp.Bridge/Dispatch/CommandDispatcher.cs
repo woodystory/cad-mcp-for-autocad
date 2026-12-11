@@ -402,6 +402,25 @@ public sealed class CommandDispatcher
                         Result = probe is Dictionary<string, object> pd ? pd : new Dictionary<string, object> { ["raw"] = probe?.ToString() ?? "" }
                     };
                 }
+                else if (req.Cmd == "open_doc" || req.Cmd == "new_doc" || req.Cmd == "saveas_doc")
+                {
+                    // #54② 修（2026-12-11）：文档管理命令不进事务——状态机倒置清偿。
+                    // 原缺陷：open_doc 被通用直通段包进 Invoker.Invoke(tx=>TxFactory.Begin())，
+                    // 而 Begin() 第一行 MdiActiveDocument ?? throw「无活动文档」——open_doc 本来就是
+                    // 「获得活动文档」的命令，却因「没有活动文档」被拒（开始页场景必现，十图实测实证）。
+                    // 文档管理命令的执行前提是「有 CAD 会话」而非「有活动文档」——与 health 特判
+                    // （M5-#44）同款模式：主线程执行（CAD API 铁律）但不进事务。dm.Open/dm.Add 内部
+                    // 自带文档管理语义，无需外部事务包裹（也不应被事务回滚——open_doc 失败回滚文档
+                    // 切换是错误语义）。壳 OpenDoc/NewDoc 自激活（dm.MdiActiveDocument = 赋值）。
+                    var probe = _ctx.Executor.ExecuteOnMainThread<object>(() =>
+                        _ctx.CadOp(req.Cmd, req.Params ?? new Dictionary<string, object>()));
+                    resp = new McpResponse
+                    {
+                        Id = req.Id,
+                        Ok = true,
+                        Result = probe is Dictionary<string, object> pd ? pd : new Dictionary<string, object> { ["raw"] = probe?.ToString() ?? "" }
+                    };
+                }
                 else
                 {
                 var result = _ctx.Executor.ExecuteOnMainThread<object>(() =>

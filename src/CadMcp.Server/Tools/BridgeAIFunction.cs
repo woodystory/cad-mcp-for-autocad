@@ -141,6 +141,13 @@ public sealed class BridgeAIFunction : AIFunction
                             var q1 = rawStr.IndexOf('"', colon);
                             var q2 = rawStr.IndexOf('"', q1 + 1);
                             if (q1 >= 0 && q2 > q1) documentId = rawStr[(q1 + 1)..q2];
+                            // #54② 同域缺件（2026-12-11，gcad E-02 复测修 12-04 移植）：帧原文是 JSON 文本——
+                            // Windows 路径值是转义形态（反斜杠翻倍 `\\` + 中文 `\uXXXX`）。朴素扫描提取的是
+                            // 转义串，直接入库会与真实 doc.Name 不等 → 守卫比对必失败（TARGET_CHANGED 误拒）。
+                            // 补 JSON 字符串反转义（gcad 同款补丁）。
+                            if (!string.IsNullOrEmpty(documentId))
+                                try { documentId = JsonDocument.Parse("\"" + documentId + "\"").RootElement.GetString(); }
+                                catch { documentId = documentId.Replace("\\\\", "\\"); }
                         }
                         if (iPid >= 0)
                         {
@@ -157,6 +164,34 @@ public sealed class BridgeAIFunction : AIFunction
                 }
                 catch { /* 捕获失败不阻塞 health 返回 */ }
             }
+
+            // #54② 移植（2026-12-11，gcad E-02 修 12-04）：open_doc/saveas_doc 成功后刷新会话绑定——
+            // AI 主动切图=合法跟随新活动图。此前 SessionBinding 只在 health 刷新：open_doc 后绑定停留旧图，
+            // 写命令带旧 document_id → 锁内复验拒 TARGET_CHANGED——但 AI 主动 open_doc 是合法操作，
+            // 不应被自己上一条命令造成的"过期绑定"误伤。跟随刷新后：open_doc→写命令=直通新图；
+            // 用户 GUI 手动切图（server 无感知）→ 绑定过期 → 守卫拒 → recovery 指引 health 重绑。语义闭环。
+            else if ((_entry.BridgeCommand == "open_doc" || _entry.BridgeCommand == "saveas_doc")
+                     && r.DispatchPayload is Dictionary<string, object> od
+                     && SessionBinding is { } sb)
+                try
+                {
+                    // open_doc 回执 data.document_id=新图全路径（壳 OpenDoc 返回）；raw 帧 JSON 双保险解析
+                    string? newDoc = null;
+                    if (od.TryGetValue("raw", out var orv) && orv?.ToString() is { } oraw)
+                    {
+                        var doc = JsonDocument.Parse(oraw).RootElement;
+                        if (doc.TryGetProperty("result", out var res2) && res2.TryGetProperty("data", out var dat2)
+                            && dat2.TryGetProperty("document_id", out var did2))
+                            newDoc = did2.GetString();
+                    }
+                    if (string.IsNullOrEmpty(newDoc) && od.TryGetValue("data", out var odData)
+                        && odData is Dictionary<string, object> odD
+                        && odD.TryGetValue("document_id", out var didObj))
+                        newDoc = didObj?.ToString();
+                    if (!string.IsNullOrEmpty(newDoc))
+                        SessionBinding = (newDoc, sb.Pid);
+                }
+                catch { /* 刷新失败不阻塞 open_doc 返回——下次 health 修正 */ }
 
             // 折返/闸错误 → 错误作为结果（MCP 模式：isError=false+错误 JSON——三段式文案直达 LLM）
             if (r.FoldedError is not null)
