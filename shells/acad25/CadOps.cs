@@ -189,6 +189,28 @@ private static Dictionary<string, object> EntitySummary(Transaction tr, Entity e
     };
 }
 
+/// <summary>
+/// #52 回灌（2026-12-11，对齐 gcad CadOps 同名函数）：块引用回执增密共享出口——
+/// block_name 恒带（清点/筛选场景零成本高价值）；with_attributes=true 再带属性+坐标
+/// （代价：逐实体解引用 AttributeReference）。get_entity 传 withAttributes:true（U1 语义保持全量）。
+/// </summary>
+private static Dictionary<string, object> BlockRefEnrich(Transaction tr, Dictionary<string, object> s, BlockReference br, bool withAttributes)
+{
+    s["block_name"] = (tr.GetObject(br.BlockTableRecord, OpenMode.ForRead) as BlockTableRecord)?.Name ?? "";
+    if (withAttributes)
+    {
+        var attrs = new Dictionary<string, object>();
+        var attrCol = br.AttributeCollection;
+        if (attrCol is not null)
+            foreach (ObjectId aid in attrCol)
+                if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference at)
+                    attrs[at.Tag] = at.TextString ?? "";
+        s["attributes"] = attrs;
+        s["position"] = new Dictionary<string, object> { ["x"] = br.Position.X, ["y"] = br.Position.Y };
+    }
+    return s;
+}
+
 // ==================== D2 元数据族 ====================
 
 private static object GetDocInfo(Dictionary<string, object> p)
@@ -288,21 +310,27 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var db = doc.Database;
         var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
         var layer = p.TryGetValue("layer", out var l) ? ((System.Text.Json.JsonElement)l).GetString() : null;
-        string? wantType = null;
-            if (p.TryGetValue("entity_type", out var etv)) wantType = ((System.Text.Json.JsonElement)etv).GetString();
-            else if (p.TryGetValue("type", out var tv)) wantType = ((System.Text.Json.JsonElement)tv).GetString();   // M5-#37 修：entity_type（MCP schema）优先，type 兼容
+        string? wantTypeRaw = null;
+            if (p.TryGetValue("entity_type", out var etv)) wantTypeRaw = ((System.Text.Json.JsonElement)etv).GetString();
+            else if (p.TryGetValue("type", out var tv)) wantTypeRaw = ((System.Text.Json.JsonElement)tv).GetString();   // M5-#37 修：entity_type（MCP schema）优先，type 兼容
+        // #52/#g19 回灌（2026-12-11）：DXF 别名归一——INSERT→BlockReference 等（gcad 真机两次踩坑：DXF 名静默返回 0）
+        var wantType = CadMcp.Shared.Entities.EntityTypeName.Normalize(wantTypeRaw);
         var limit = p.TryGetValue("limit", out var lim) ? ((System.Text.Json.JsonElement)lim).GetInt32() : 50;
         if (limit > 500) limit = 500;                                    // ⑰ 钳制上限
         var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
         var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
         var items = new List<Dictionary<string, object>>();
+        // #52/A 件回灌（对齐 gcad v1.0.1 候选·A）：块引用回执增密开关——with_attributes=true 时连属性一起带
+        var withAttrs = p.TryGetValue("with_attributes", out var wav) && ((System.Text.Json.JsonElement)wav).ValueKind == System.Text.Json.JsonValueKind.True;
         foreach (ObjectId id in ms)
         {
             if (items.Count >= limit) break;
             var ent = (Entity)tr.GetObject(id, OpenMode.ForRead);
             if (layer is not null && !ent.Layer.Equals(layer, StringComparison.OrdinalIgnoreCase)) continue;
             if (wantType is not null && !ent.GetType().Name.Equals(wantType, StringComparison.OrdinalIgnoreCase)) continue;
-            items.Add(EntitySummary(tr, ent));
+            var s = EntitySummary(tr, ent);
+            if (ent is BlockReference br) BlockRefEnrich(tr, s, br, withAttrs);   // 块引用带 block_name（with_attributes 再带属性+坐标）
+            items.Add(s);
         }
         return new Dictionary<string, object> { ["entities"] = items, ["count"] = items.Count, ["limit"] = limit };
     }
@@ -316,19 +344,9 @@ private static object ListTextStyles(Dictionary<string, object> p)
         var ent = FindByHandle(tr, db, handle) ?? throw new InvalidOperationException($"句柄 {handle} 未找到");
         var summary = EntitySummary(tr, ent);
         summary["text"] = ent is DBText dt ? dt.TextString : ent is MText mt ? mt.Contents : null!;
-        // U1 追加（23:50）：块引用读全部 AttributeReference（用户要看属性全量）
+        // U1 追加（23:50）+ #52 收口：块引用读全部 AttributeReference（用户要看属性全量）——改走共享 BlockRefEnrich（与 query_entities 同构造）
         if (ent is BlockReference br)
-        {
-            var attrs = new Dictionary<string, object>();
-            var attrCol = br.AttributeCollection;
-            if (attrCol is not null)
-                foreach (ObjectId aid in attrCol)
-                    if (tr.GetObject(aid, OpenMode.ForRead) is AttributeReference at)
-                        attrs[at.Tag] = at.TextString ?? "";
-            summary["block_name"] = (tr.GetObject(((BlockReference)ent).BlockTableRecord, OpenMode.ForRead) as BlockTableRecord)?.Name ?? "";
-            summary["attributes"] = attrs;
-            summary["position"] = new Dictionary<string, object> { ["x"] = br.Position.X, ["y"] = br.Position.Y };
-        }
+            BlockRefEnrich(tr, summary, br, withAttributes: true);
         return summary;
     }
 
@@ -505,12 +523,28 @@ private static object ListTextStyles(Dictionary<string, object> p)
 
 
 
-    /// <summary>E0 — extract_device_list（A1 主场景·方法表 #12）：块引用遍历+设备块判定+属性提取</summary>
+    /// <summary>E0 — extract_device_list（A1 主场景·方法表 #12）：块引用遍历+设备块判定+属性提取。
+    /// #52 回灌（2026-12-11，对齐 gcad 20261208b）：B1 block_name 过滤 / B2a frame_filter 矩形
+    /// （Shared.FrameRect 解析，非法抛不静默）/ #g18 highlight 提取即选中（SetImpliedSelection+SelectImplied
+    /// ——A1 主场景清点+高亮一条命令收口，免逐个回传 95 项 handle 数组的 token 成本）。</summary>
     private static object ExtractDeviceList(Dictionary<string, object> p)
     {
         var doc = Application.DocumentManager.MdiActiveDocument!;
         var db = doc.Database;
         var tr = db.TransactionManager.TopTransaction ?? throw new InvalidOperationException("无活动事务");
+        // B1 接线：block_name 过滤参数（原实现未消费——契约缺陷，对齐 gcad）
+        string? wantBlock = p.TryGetValue("block_name", out var bnv) ? ((System.Text.Json.JsonElement)bnv).GetString() : null;
+        // B2a 接线：frame_filter "x1,y1,x2,y2"（方案 a——显式矩形；Shared.FrameRect 解析三壳共享+可单测）
+        CadMcp.Shared.Geometry.FrameRect? frame = null;
+        if (p.TryGetValue("frame_filter", out var ffv))
+        {
+            var ff = ((System.Text.Json.JsonElement)ffv).GetString();
+            if (!string.IsNullOrWhiteSpace(ff))
+                frame = CadMcp.Shared.Geometry.FrameRect.Parse(ff);   // 非法格式抛 ArgumentException→INVALID_PARAMS
+        }
+        // #g18 接线：highlight 可选参（默认 false——不传行为不变，向后兼容）
+        var highlight = p.TryGetValue("highlight", out var hv) && ((System.Text.Json.JsonElement)hv).ValueKind == System.Text.Json.JsonValueKind.True;
+        var selectedIds = new List<ObjectId>();
         var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
         var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
         var devices = new List<Dictionary<string, object>>();
@@ -521,6 +555,10 @@ private static object ListTextStyles(Dictionary<string, object> p)
             var btr = (BlockTableRecord)tr.GetObject(br.BlockTableRecord, OpenMode.ForRead);
             var blockName = btr.Name;
             if (blockName.StartsWith("*")) continue;   // 匿名块跳过
+            // B1 过滤（在判定前——精确匹配大小写不敏感，对齐 gcad）
+            if (wantBlock is not null && !blockName.Equals(wantBlock, StringComparison.OrdinalIgnoreCase)) continue;
+            // B2a 过滤（在判定前——插入点在矩形内；FrameRect.Contains 自动归一 x1>x2/y1>y2）
+            if (frame is not null && !frame.Contains(br.Position.X, br.Position.Y)) continue;
             // 设备块判定：块名含设备语义关键词（电气图典型——M2.4 真机实测后按图调整）
             var attrCol2 = br.AttributeCollection;
             // 设备块判定 v2（u1-test 实证修正）：天正电气导出图的特征=设备块被匿名化为 $Equip$/$TelecSys$ 前缀
@@ -550,8 +588,17 @@ private static object ListTextStyles(Dictionary<string, object> p)
                 ["position"] = new Dictionary<string, object> { ["x"] = br.Position.X, ["y"] = br.Position.Y },
                 ["attributes"] = attrs,
             });
+            // #g18：提取即选中——收集 ObjectId（与 devices 同步累积，事务内有效）
+            if (highlight) selectedIds.Add(id);
         }
-        return new Dictionary<string, object> { ["devices"] = devices, ["total"] = devices.Count };
+        // #g18：统一在遍历后一次性设置预选（SetImpliedSelection 是 Editor 状态操作，事务内安全——select_by_filter M5#36 同款先例）
+        if (highlight && selectedIds.Count > 0)
+        {
+            doc.Editor.SetImpliedSelection(selectedIds.ToArray());
+            doc.Editor.SelectImplied();   // 激活——蓝点夹点出现（gcad U1 修正口径：用户要的是预选非显示加亮）
+        }
+        return new Dictionary<string, object> { ["devices"] = devices, ["total"] = devices.Count,
+            ["highlighted"] = highlight ? devices.Count : 0 };
     }
 
 

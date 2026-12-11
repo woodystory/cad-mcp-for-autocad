@@ -34,20 +34,21 @@ public static class ToolDirectory
         // 2026-12-09 实测缺陷（SDP #53）：56 条描述里「AutoCAD/acad」出现次数极少，
         // 用户说「检查AutoCAD连接状态」时模型可能匹配不到 acad_health，甚至误调 gcad 连接器。
         // 修法（SDP #53，2026-12-11）：搬 gcad 56 条 rich 描述改 AutoCAD 语境。
-        // 语境差异两处：query_entities/extract_device_list 不写 block_name/frame_filter/highlight
-        // 可选参数——那是 gcad #g18/#g19 修复后行为，acad 侧 #52/#50 回灌前描述不得超前于实现。
+        // 语境差异注记（#52 回灌 2026-12-11 后失效）：query_entities/extract_device_list 原不写
+        // block_name/frame_filter/highlight/with_attributes 可选参数——#52/#g18/#g19 回灌后 acad 已消费，
+        // 描述同步更新（描述与实现一致性纪律——B-17 变体）。
         ["health"] = "检查 AutoCAD 连接状态——回执含 pid/process_start_utc/active_document/acad_version（2025/2026/2027 路由实例）等字段，写命令前先调用，用这些字段构造 target={protocol:1,pid,process_start_utc,selection_confirmed:true,document_id}",
         ["get_doc_info"] = "AutoCAD 活动文档元信息（文件名/路径/实体数）——写前确认当前图",
         ["list_layers"] = "AutoCAD 图层表枚举（名称/颜色/冻结状态）",
         ["list_blocks"] = "AutoCAD 块定义表枚举",
         ["list_layouts"] = "AutoCAD 布局（图纸空间标签）列表",
         ["list_text_styles"] = "AutoCAD 文字样式列表",
-        ["query_entities"] = "AutoCAD 按条件查实体（图层/类型/范围/文字）→ 返回 handle 与属性；entity_type 需 .NET 类名（BlockReference/Polyline/MText 等）——DXF 名（INSERT 等）暂不支持",
+        ["query_entities"] = "AutoCAD 按条件查实体（图层/类型/范围/文字）→ 返回 handle 与属性；entity_type 用 .NET 类名（BlockReference/Polyline/MText 等）或 DXF 名（INSERT/LWPOLYLINE 等均可命中）；块引用回执恒带 block_name，with_attributes=true 再带属性与坐标",
         ["get_entity"] = "AutoCAD 按 handle 查单个实体详情",
         ["read_xdata"] = "AutoCAD 读扩展数据 XData（按应用名）",
         ["read_xrecord"] = "AutoCAD 读 XRecord 字典条目",
         ["search_text"] = "AutoCAD 按内容子串搜索文字/多行文字实体",
-        ["extract_device_list"] = "AutoCAD 从布局提取设备清单（EPLAN 风格设备标号）——设备清点/清单类任务首选本工具",
+        ["extract_device_list"] = "AutoCAD 从布局提取设备清单（EPLAN 风格设备标号）——设备清点/清单类任务首选本工具；可选 block_name=只统计指定块名，frame_filter=\"x1,y1,x2,y2\"=只统计矩形范围内（可先 get_entity 图框拿 bounds 再传入），highlight=true=提取同时选中全部设备（蓝点夹点）——清点后要高亮/缩放复核时必传，免逐个回传 handle",
         ["read_dwg_offline"] = "AutoCAD 离线读 DWG 文件（无需活动会话）——图层/实体摘要",
         ["measure_distance"] = "AutoCAD 两点距离——p1/p2 均为点对象 {\"x\":数字,\"y\":数字}",
         ["intersect_with"] = "AutoCAD 块范围命中判定——block_name 的所有插入引用中 target 点落在哪个范围内；block_name=块名字符串，target=点坐标对象 {\"x\":数字,\"y\":数字}（非句柄、非文档绑定），回执 refs_found=引用总数",
