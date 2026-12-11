@@ -160,6 +160,12 @@ public sealed class BridgeAIFunction : AIFunction
 
             // 折返/闸错误 → 错误作为结果（MCP 模式：isError=false+错误 JSON——三段式文案直达 LLM）
             if (r.FoldedError is not null)
+            {
+                // #54③ 自查补缺：health 折返路径（TARGET_NOT_FOUND 被 LoggedCall 折返不进 catch）同样解绑——
+                // 绑定实例死了 → discovery 被孤儿清理 → Resolve 空 → 折返。虽然新实例出现后 pid 对账仍兜底，
+                // 折返即解绑让"health 失败 → 重试 health"两步内重建绑定，不等对账。
+                if (_entry.BridgeCommand == "health")
+                    ClearSessionBinding($"health folded: {r.FoldedError.Code}");
                 return ValueTask.FromResult<object?>(new Dictionary<string, object>
                 {
                     ["ok"] = false,
@@ -170,6 +176,7 @@ public sealed class BridgeAIFunction : AIFunction
                         ["recovery"] = r.FoldedError.Recovery ?? "",
                     },
                 });
+            }
             if (!r.PassedGates)
                 return ValueTask.FromResult<object?>(new Dictionary<string, object>
                 {
