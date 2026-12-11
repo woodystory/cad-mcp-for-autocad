@@ -87,3 +87,4 @@ docs/research.7z
 
 # ===== 本机构建参数（不提交）=====
 scripts/build-local.notes.txt
+*.zip.sha256
