@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "cad-mcp-for-autocad": {
+      "type": "stdio",
+      "command": "server\\CadMcp.Server.exe",
+      "cwd": ".",
+      "env": {
+        "CADMCP_FAMILY": "acad25",
+        "DWGMCP_READONLY": "false"
+      },
+      "timeout": 120000
+    }
+  }
+}

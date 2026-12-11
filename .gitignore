@@ -14,7 +14,16 @@ publish/
 *.zip
 
 # ===== 提交包源目录（= zip 解压态，打包脚本输入；发布物由 Releases 承载）=====
-cad-mcp-for-autocad/
+# 2026-12-11 修正（B-17 同源教训）：目录整体 ignore 曾把手工维护的源文件一起埋掉——
+# SKILL/connector-meta/mcp.json 改动无版本记录、clone 即缺件。改白名单豁免源文件，
+# 构建产物（server/ 二进制）继续忽略。
+cad-mcp-for-autocad/*
+!cad-mcp-for-autocad/connector-meta.json
+!cad-mcp-for-autocad/mcp.json
+!cad-mcp-for-autocad/mcp.json.e07-sample.json
+!cad-mcp-for-autocad/icon.png
+!cad-mcp-for-autocad/TRADEMARK-NOTES.md
+!cad-mcp-for-autocad/skills/
 
 # ===== 本地生成物与缓存 =====
 submission-notes/

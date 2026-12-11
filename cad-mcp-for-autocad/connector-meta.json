@@ -1,0 +1,25 @@
+{
+  "name": "CAD-MCP for AutoCAD",
+  "name_zh": "CAD-MCP for AutoCAD",
+  "name_en": "CAD-MCP for AutoCAD",
+  "description": "Drive AutoCAD 2025/2026/2027 with natural language: query drawing entities, draw and modify geometry, batch-edit with rollback, and extract device lists.",
+  "description_zh": "用自然语言驱动 AutoCAD 2025/2026/2027：查询图纸实体、绘制与修改图形、批量编辑并支持回滚、一键提取设备清单。",
+  "description_en": "Drive AutoCAD with natural language: query drawing entities, draw and modify geometry, batch-edit with rollback, and extract device lists.",
+  "source": "cad-mcp-for-autocad",
+  "type": "mcp",
+  "version": "1.0.1",
+  "examples_zh": [
+    "查看当前图纸里有多少个实体",
+    "在 (100,100) 画一条到 (200,200) 的直线",
+    "把这张图里所有圆都改成红色",
+    "批量删除图层 E-TEST 上的所有实体，删错要能回滚",
+    "提取这张电气图里的设备清单"
+  ],
+  "examples_en": [
+    "How many entities are in the current drawing?",
+    "Draw a line from (100,100) to (200,200)",
+    "Change all circles in this drawing to red",
+    "Batch-delete all entities on layer E-TEST with rollback support",
+    "Extract the device list from this electrical drawing"
+  ]
+}

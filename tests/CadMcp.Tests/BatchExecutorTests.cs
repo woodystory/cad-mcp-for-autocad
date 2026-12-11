@@ -154,4 +154,64 @@ public class BatchExecutorTests
         var r = bad.Resume("wrong-id", "skip");
         Assert.False(r.Ok);
     }
+
+    // ===== SDP #50 C 件：batch 只读 op（六禁不含 query_entities/get_entity 等 C 族命令——能力存在且需测试锚定）=====
+
+    [Fact]
+    public void Execute_ReadOnly_Ops_Mixed_Pass_With_Results()
+    {
+        // 只读 op 与写 op 混排：只读项走同一 CadOp 分发表返回真数据，不产生变更
+        var readOnlyData = new Dictionary<string, object>
+        {
+            ["entities"] = new List<Dictionary<string, object>>
+            {
+                new() { ["handle"] = "2A1", ["entity"] = "Line" },
+                new() { ["handle"] = "2A2", ["entity"] = "Circle" },
+            },
+            ["count"] = 2L,
+        };
+        var exec = NewExec((cmd, p) =>
+            cmd == "query_entities"
+                ? new McpResponse { Id = "", Ok = true, Result = readOnlyData }
+                : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() });
+        var ops = new List<Dictionary<string, object>>
+        {
+            new() { ["cmd"] = "query_entities", ["params"] = new Dictionary<string, object> { ["layer"] = "E-POWER" } },
+            new() { ["cmd"] = "get_entity", ["params"] = new Dictionary<string, object> { ["handle"] = "2A1" } },
+            new() { ["cmd"] = "create_line", ["params"] = new Dictionary<string, object>() },
+        };
+        Assert.Null(exec.Preflight(ops));   // 只读 op 不在六禁——preflight 通过
+        var r = exec.Execute(ops, (cmd, p) => exec.RunSinglePublic(cmd, p), () => new Dictionary<string, object>());
+        Assert.True(r.Ok);
+        var payload = (Dictionary<string, object>)r.Result!;
+        Assert.Equal("completed", payload["status"]);
+        Assert.Equal(3, payload["total"]);
+        var results = (List<Dictionary<string, object>>)payload["results"];
+        var readOnlyItem = results.First(i => (string)i["cmd"] == "query_entities");
+        Assert.Equal("ok", readOnlyItem["status"]);
+        Assert.Equal(2L, ((Dictionary<string, object>)readOnlyItem["result"])["count"]);   // 只读项回执带真数据
+    }
+
+    [Fact]
+    public void Execute_ReadOnly_Ops_No_Handle_No_Rollback_Entry()
+    {
+        // 只读 op 无 handle 产出 → snapshot 空串不进 _currentHandles（删除式回退只撤写项）
+        var exec = NewExec((cmd, p) =>
+            cmd == "query_entities"
+                ? new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object>() }
+                : new McpResponse { Id = "", Ok = true, Result = new Dictionary<string, object> { ["handle"] = "2B1" } });
+        var ops = new List<Dictionary<string, object>>
+        {
+            new() { ["cmd"] = "query_entities", ["params"] = new Dictionary<string, object>() },
+            new() { ["cmd"] = "query_entities", ["params"] = new Dictionary<string, object>() },
+            new() { ["cmd"] = "create_line", ["params"] = new Dictionary<string, object>() },
+        };
+        var r = exec.Execute(ops, (cmd, p) => exec.RunSinglePublic(cmd, p), () => new Dictionary<string, object>());
+        var payload = (Dictionary<string, object>)r.Result!;
+        var results = (List<Dictionary<string, object>>)payload["results"];
+        // 只读项 snapshot 为空串（result 无 handle 键）；写项 snapshot 收集 handle
+        Assert.Equal("", results[0]["snapshot"]);
+        Assert.Equal("", results[1]["snapshot"]);
+        Assert.Equal("2B1", results[2]["snapshot"]);
+    }
 }

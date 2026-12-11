@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "cad-mcp-gstarsoft": {
+      "command": "E:\\01-Project\\myselfbuddy\\cad-mcp-for-gstarsoft\\dist\\cad-mcp-for-gstarsoft\\server\\CadMcp.Server.exe",
+      "args": [
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "CADMCP_FAMILY": "gstarsoft"
+      }
+    },
+    "cad-mcp-autocad": {
+      "command": "E:\\01-Project\\myselfbuddy\\cad-mcp\\cad-mcp-for-autocad\\server\\CadMcp.Server.exe",
+      "args": [
+        "--transport",
+        "stdio"
+      ],
+      "env": {
+        "CADMCP_FAMILY": "autocad"
+      }
+    }
+  }
+}
