@@ -33,4 +33,20 @@ public class ToolDirectoryTests
     {
         Assert.All(ToolDirectory.Build(), t => Assert.StartsWith("acad_", t.Name));
     }
+
+    /// <summary>SDP #53 防回归：56 条全部有真描述（不得出现测试断言式兜底文案），且每条含产品名锚点</summary>
+    [Fact]
+    public void Descriptions_Complete_And_ProductAnchored()
+    {
+        var tools = ToolDirectory.Build();
+        Assert.All(tools, t =>
+        {
+            Assert.False(t.Description.StartsWith("薄桥命令"), $"{t.Name} 仍是兜底文案");
+            Assert.False(t.Description.StartsWith("AutoCAD 命令"), $"{t.Name} 仍是兜底文案");
+            Assert.Contains("AutoCAD", t.Description);
+        });
+        // health 首句 = 用户原话式短语（B-17 铁律）
+        var health = tools.Single(t => t.Name == "acad_health");
+        Assert.StartsWith("检查 AutoCAD 连接状态", health.Description);
+    }
 }
