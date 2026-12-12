@@ -49,7 +49,7 @@ public static class ToolDirectory
         ["read_xrecord"] = "AutoCAD 读 XRecord 字典条目",
         ["search_text"] = "AutoCAD 按内容子串搜索文字/多行文字实体",
         ["extract_device_list"] = "AutoCAD 从布局提取设备清单（EPLAN 风格设备标号）——设备清点/清单类任务首选本工具；可选 block_name=只统计指定块名，frame_filter=\"x1,y1,x2,y2\"=只统计矩形范围内（可先 get_entity 图框拿 bounds 再传入），highlight=true=提取同时选中全部设备（蓝点夹点）——清点后要高亮/缩放复核时必传，免逐个回传 handle",
-        ["read_dwg_offline"] = "AutoCAD 离线读 DWG 文件（无需活动会话）——图层/实体摘要",
+        ["read_dwg_offline"] = "AutoCAD 离线读 DWG 文件——【当前版本已停用，调用返回 TOOL_DISABLED】读图请改用 open_doc 打开后用 list_layers/query_entities 在线读取",
         ["measure_distance"] = "AutoCAD 两点距离——p1/p2 均为点对象 {\"x\":数字,\"y\":数字}",
         ["intersect_with"] = "AutoCAD 块范围命中判定——block_name 的所有插入引用中 target 点落在哪个范围内；block_name=块名字符串，target=点坐标对象 {\"x\":数字,\"y\":数字}（非句柄、非文档绑定），回执 refs_found=引用总数",
         ["point_in_poly"] = "AutoCAD 点在多边形内判定——point={\"x\":…,\"y\":…}，polygon=[{\"x\":…,\"y\":…}, …] 至少 3 点",

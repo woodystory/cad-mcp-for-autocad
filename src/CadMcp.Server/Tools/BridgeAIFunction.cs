@@ -69,6 +69,25 @@ public sealed class BridgeAIFunction : AIFunction
     protected override ValueTask<object?> InvokeCoreAsync(
         AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
+        // #54④ 临时缓解（2026-12-12 用户拍板停用）：read_dwg_offline 名实不符——声明 C 族"无需活动会话"，
+        // 实现却在壳侧 CAD 主线程同步解析全图且被 Dispatcher 通用段包进事务链（TxFactory.Begin），
+        // 单发 3MB 图即锁死宿主（12-11 十图实测实录：30s EXECUTION_TIMEOUT→桥断→CAD Responding=False）。
+        // 守卫停用：工具仍在目录可见（56 计数/目录站口径不动），调用秒拒并给出 open_doc 在线替代路径。
+        // 根治（真离线解析或移出事务+异步化）挂 v1.1 #54④。
+        if (_entry.BridgeCommand == "read_dwg_offline")
+        {
+            return ValueTask.FromResult<object?>(new Dictionary<string, object>
+            {
+                ["ok"] = false,
+                ["error"] = new Dictionary<string, object>
+                {
+                    ["code"] = "TOOL_DISABLED",
+                    ["message"] = "read_dwg_offline 当前版本已停用——该命令会在 CAD 主线程同步解析全图，较大图纸会锁死 AutoCAD 界面",
+                    ["recovery"] = "读图改用 acad_open_doc 打开图纸（在线路径，已实测 10/10 稳定），再用 acad_list_layers / acad_query_entities / acad_get_doc_info 读取图层与实体信息；只有 CAD 无法打开该文件时才需要离线解析（等 v1.1 真离线实现）",
+                },
+            });
+        }
+
         // 参数字典化（AIFunctionArguments → Dictionary<string, object>——JsonElement 解包）
         var args = new Dictionary<string, object>();
         foreach (var kv in arguments)

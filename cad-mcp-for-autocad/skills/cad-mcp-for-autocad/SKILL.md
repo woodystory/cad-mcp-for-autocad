@@ -34,6 +34,7 @@ version: 1.0.0
 | 按条件批量查询（图层/类型/范围/文本） | `query_entities` | 一次返回 handles+属性；`entity_type` 传 DXF 名（INSERT）或 .NET 类名（BlockReference）均可命中 |
 | 精确单点详情 | `get_entity` | 已知 handle 时的单实体深查（含块引用增强：block_name/attributes） |
 | 多图层/多区域组合清点 | `batch_execute` 混排只读 op | 见下节——一次往返拿多组数据 |
+| **读图任务（用户给 .dwg 文件路径）** | `open_doc` + `list_layers`/`query_entities` | **read_dwg_offline 当前版本已停用**（调用返回 TOOL_DISABLED——该命令会锁死 CAD 主线程）；一律 open_doc 在线路径，已实测 10/10 稳定 |
 
 ## C 族只读工具（20 条）
 
