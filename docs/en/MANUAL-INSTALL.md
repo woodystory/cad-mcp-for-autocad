@@ -21,14 +21,15 @@
 
 | Source | Download URL | When to use |
 |---|---|---|
-| **GitHub Releases** (primary) | https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0 | direct link works for most networks — browse the Release page first |
-| **GitHub direct** (zip) | https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | skip the page, download immediately |
-| **GitHub + proxy prefix** | https://gh-proxy.com/https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | use this if the direct link stalls or times out |
-| **Gitee mirror** | https://gitee.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | China-direct, usually faster |
+| **GitHub Releases** (primary) | https://github.com/woodystory/cad-mcp-for-autocad/releases/latest | direct link works for most networks — browse the Release page first |
+| **GitHub direct** (zip) | https://github.com/woodystory/cad-mcp-for-autocad/releases/latest/download/cad-mcp-for-autocad-win-x64.zip | skip the page, download immediately |
+| **GitHub + proxy prefix** | https://gh-proxy.com/https://github.com/woodystory/cad-mcp-for-autocad/releases/latest/download/cad-mcp-for-autocad-win-x64.zip | use this if the direct link stalls or times out |
+| **Gitee mirror** | https://gitee.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.2/cad-mcp-for-autocad-win-x64.zip | China-direct, usually faster |
 
-The asset name is `cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip`; for a later release,
-replace `v1.0.0` in the URL and the date stamp in the file name. The `.sha256` sidecar sits
-in the same Release — appending `.sha256` to any `.zip` URL above also works.
+The asset name is fixed at `cad-mcp-for-autocad-win-x64.zip` (**no version or date stamp** —
+upgrade in place by extracting over the same folder; your connector config needs no change).
+The `.sha256` sidecar sits in the same Release — appending `.sha256` to any `.zip` URL above
+also works.
 
 Each release ships a `.sha256` sidecar for integrity verification:
 
@@ -44,6 +45,10 @@ Unzip to a **path without spaces**, e.g. `E:\cad-mcp-for-autocad-v1.0.0-...\`
 (`server\`, `manifest.json`, `MANUAL-INSTALL`, etc.):
 
 ![Unzipped package](../figures/install/00-install-安装包解压.png)
+
+> Note: the folder name shown in this screenshot was taken with an earlier release (version/date
+> stamped). Extracted results always follow the current download: the folder is consistently named
+> `cad-mcp-for-autocad-win-x64` (fixed name — upgrading in place never renames it).
 
 **Note the server path** (every host config asks for it): `<unzip-dir>\server\CadMcp.Server.exe`
 
@@ -71,8 +76,8 @@ Unzip to a **path without spaces**, e.g. `E:\cad-mcp-for-autocad-v1.0.0-...\`
   "mcpServers": {
     "cad-mcp-for-autocad": {
       "type": "stdio",
-      "command": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server\\CadMcp.Server.exe",
-      "cwd": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server",
+      "command": "E:\\cad-mcp-for-autocad-win-x64\\server\\CadMcp.Server.exe",
+      "cwd": "E:\\cad-mcp-for-autocad-win-x64\\server",
       "env": {
         "CADMCP_FAMILY": "acad25",
         "DWGMCP_READONLY": "false"
@@ -172,7 +177,7 @@ paste the config below (edit `command` to your unzip path), then click 「导入
 {
   "mcpServers": {
     "cad-mcp-for-autocad": {
-      "command": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server\\CadMcp.Server.exe",
+      "command": "E:\\cad-mcp-for-autocad-win-x64\\server\\CadMcp.Server.exe",
       "args": [],
       "env": {}
     }
@@ -218,7 +223,7 @@ extracts properties (with design-parameter cross-check):
 {
   "mcpServers": {
     "cad-mcp-for-autocad": {
-      "command": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server\\CadMcp.Server.exe",
+      "command": "E:\\cad-mcp-for-autocad-win-x64\\server\\CadMcp.Server.exe",
       "args": [],
       "env": {
         "CADMCP_FAMILY": "acad25",

@@ -23,7 +23,10 @@ zip 根布局（server/ 直接在根——解压即用）：
   ④ BridgeVersion == 打包版本
 终验：
   三壳 PE 头 / 零重复条目 / 零源码泄漏 / 零 DLP 密文 / 路径根正确
-产出：cad-mcp-for-autocad-v{version}-{date}-win-x64.zip + .sha256
+产出：cad-mcp-for-autocad-win-x64.zip（固定名）+ .sha256
+  固定名纪律（2026-12-12 wudi 拍板，对齐 gcad）：上传资产名/解压目录名不含版本与日期——
+  存量用户覆盖解压即完成升级，宿主连接器配置零改动。本地追溯副本（带戳名）由发布流程
+  自行复制到 dist/archive/，本脚本只产固定名。
 """
 import hashlib
 import json
@@ -38,7 +41,8 @@ os.chdir(ROOT)
 
 VERSION = '1.0.2'
 STAMP = '20261211'
-OUT_NAME = f'cad-mcp-for-autocad-v{VERSION}-{STAMP}-win-x64.zip'
+# 固定名纪律（2026-12-12）：上传资产名不含版本/日期戳——解压目录名恒定，存量用户连接器配置零改动
+OUT_NAME = 'cad-mcp-for-autocad-win-x64.zip'
 OUT_ZIP = os.path.join(ROOT, OUT_NAME)
 OUT_SHA = OUT_ZIP + '.sha256'
 PKG_SRC = 'cad-mcp-for-autocad'  # 包源目录（发布物形态）

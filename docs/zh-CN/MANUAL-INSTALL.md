@@ -21,12 +21,12 @@
 
 | 来源 | 下载地址 | 使用场景 |
 |---|---|---|
-| **GitHub Releases**（主） | https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0 | 直连可用时优先，先看 Release 页 |
-| **GitHub 直链**（zip） | https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | 不想翻页，点开即下 |
-| **GitHub + 加速前缀** | https://gh-proxy.com/https://github.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | 直连卡顿或超时时换这条 |
-| **Gitee 镜像** | https://gitee.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.0/cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip | 国内直连优先，速度通常更快 |
+| **GitHub Releases**（主） | https://github.com/woodystory/cad-mcp-for-autocad/releases/latest | 直连可用时优先，先看 Release 页 |
+| **GitHub 直链**（zip） | https://github.com/woodystory/cad-mcp-for-autocad/releases/latest/download/cad-mcp-for-autocad-win-x64.zip | 不想翻页，点开即下 |
+| **GitHub + 加速前缀** | https://gh-proxy.com/https://github.com/woodystory/cad-mcp-for-autocad/releases/latest/download/cad-mcp-for-autocad-win-x64.zip | 直连卡顿或超时时换这条 |
+| **Gitee 镜像** | https://gitee.com/woodystory/cad-mcp-for-autocad/releases/download/v1.0.2/cad-mcp-for-autocad-win-x64.zip | 国内直连优先，速度通常更快 |
 
-下载文件名固定为 `cad-mcp-for-autocad-v1.0.0-20261128-win-x64.zip`；换版本时把地址里的 `v1.0.0` 与文件名中的日期戳替换掉即可。校验文件也可直取：在上面任意 `.zip` 地址末尾补 `.sha256`。
+下载文件名固定为 `cad-mcp-for-autocad-win-x64.zip`（**不含版本与日期戳**——升级时覆盖解压到同一目录即可，连接器配置无需改动）。校验文件也可直取：在上面任意 `.zip` 地址末尾补 `.sha256`。
 
 每个 Release 附 `.sha256` sidecar，可校验完整性：
 
@@ -37,9 +37,11 @@ Get-FileHash .\cad-mcp-for-autocad-*.zip -Algorithm SHA256
 
 ### 解压
 
-解压到**无空格路径**（如 `E:\cad-mcp-for-autocad-v1.0.0-...\`——Trae 拒绝含空格的命令）。解压后目录内容如下图（`server\`、`manifest.json`、`MANUAL-INSTALL` 等）：
+解压到**无空格路径**（如 `E:\cad-mcp-for-autocad-win-x64\`——Trae 拒绝含空格的命令）。解压后目录内容如下图（`server\`、`manifest.json`、`MANUAL-INSTALL` 等）：
 
 ![安装包解压](../figures/install/00-install-安装包解压.png)
+
+> 注：截图中的解压目录名是历史版本所摄（含版本日期戳），实际解压结果以当前下载包为准——目录名恒为 `cad-mcp-for-autocad-win-x64`（固定名，升级覆盖解压不改名）。
 
 **记住 server 路径**（后面配置要填的就是它）：`<解压目录>\server\CadMcp.Server.exe`
 
@@ -63,8 +65,8 @@ Get-FileHash .\cad-mcp-for-autocad-*.zip -Algorithm SHA256
   "mcpServers": {
     "cad-mcp-for-autocad": {
       "type": "stdio",
-      "command": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server\\CadMcp.Server.exe",
-      "cwd": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server",
+      "command": "E:\\cad-mcp-for-autocad-win-x64\\server\\CadMcp.Server.exe",
+      "cwd": "E:\\cad-mcp-for-autocad-win-x64\\server",
       "env": {
         "CADMCP_FAMILY": "acad25",
         "DWGMCP_READONLY": "false"
@@ -161,7 +163,7 @@ Get-FileHash .\cad-mcp-for-autocad-*.zip -Algorithm SHA256
 {
   "mcpServers": {
     "cad-mcp-for-autocad": {
-      "command": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server\\CadMcp.Server.exe",
+      "command": "E:\\cad-mcp-for-autocad-win-x64\\server\\CadMcp.Server.exe",
       "args": [],
       "env": {}
     }
@@ -206,7 +208,7 @@ Get-FileHash .\cad-mcp-for-autocad-*.zip -Algorithm SHA256
 {
   "mcpServers": {
     "cad-mcp-for-autocad": {
-      "command": "E:\\cad-mcp-for-autocad-v1.0.0-20261128-win-x64\\server\\CadMcp.Server.exe",
+      "command": "E:\\cad-mcp-for-autocad-win-x64\\server\\CadMcp.Server.exe",
       "args": [],
       "env": {
         "CADMCP_FAMILY": "acad25",
