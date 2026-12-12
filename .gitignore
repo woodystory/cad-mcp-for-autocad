@@ -88,3 +88,6 @@ docs/research.7z
 # ===== 本机构建参数（不提交）=====
 scripts/build-local.notes.txt
 *.zip.sha256
+
+# ===== 内部过程文档（DLP 环境信息/内部材料不入公开仓）=====
+docs/vendor-ref-sources.md
