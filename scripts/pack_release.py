@@ -41,6 +41,8 @@ os.chdir(ROOT)
 
 VERSION = '1.0.2'
 STAMP = '20261211'
+BUILD_ID = '1324ad4f'          # 与 CadMcp.Shared/Provenance.cs 的 BuildTag 常量保持一致
+FULL_VERSION = f'{VERSION}+bt{BUILD_ID}'   # semver build metadata（AssemblyInformationalVersion 后缀）
 # 固定名纪律（2026-12-12）：上传资产名不含版本/日期戳——解压目录名恒定，存量用户连接器配置零改动
 OUT_NAME = 'cad-mcp-for-autocad-win-x64.zip'
 OUT_ZIP = os.path.join(ROOT, OUT_NAME)
@@ -252,7 +254,10 @@ expected_xml = ('AppVersion="' + VERSION + '"').encode('utf-16le')
 assert expected_xml in srv_dll, f'终验失败: server dll 内嵌版本不是 {VERSION}（极可能是包源旧 dll 混入）'
 old_stamp = ('AppVersion="0.1.3"').encode('utf-16le')
 assert old_stamp not in srv_dll, '终验失败: server dll 残留 0.1.3 旧版本戳'
-print('  ✓ server dll 内嵌版本 = 1.0.0（无 0.1.3 残留）')
+# 5e3. build provenance 后缀（AssemblyInformationalVersion 的 +bt 段——dll 版本资源 UTF-16）
+expected_bt = ('+bt' + BUILD_ID).encode('utf-16le')
+assert expected_bt in srv_dll, f'终验失败: server dll 缺 +bt{BUILD_ID} 构建标识后缀'
+print(f'  ✓ server dll 内嵌版本 = {VERSION}（无 0.1.3 残留；build provenance +bt{BUILD_ID} 在位）')
 # 5f. 用户文档齐备
 for arc in docs_need:
     assert arc in names, f'终验失败: 缺文档 {arc}'

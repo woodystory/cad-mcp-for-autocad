@@ -8,6 +8,11 @@
   "source": "cad-mcp-for-autocad",
   "type": "mcp",
   "version": "1.0.2",
+  "attribution": {
+    "author": "woodystory",
+    "source": "https://github.com/woodystory/cad-mcp-for-autocad",
+    "license": "Apache-2.0"
+  },
   "examples_zh": [
     "查看当前图纸里有多少个实体",
     "在 (100,100) 画一条到 (200,200) 的直线",

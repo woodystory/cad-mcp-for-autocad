@@ -18,6 +18,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildTag" Value="1324ad4f" />
+  </ItemGroup>
+
   <!-- #54③：测试项目访问 internal 会话绑定状态（SessionBindingRebindTests） -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

@@ -95,6 +95,7 @@ dotnet build shells/acad26 -p:AcadCADDir="C://Program Files//Autodesk//AutoCAD 2
 | `scripts/` | 打包与 VM 验证脚本 |
 
 发布物（zip + sha256）在 [Releases](https://github.com/woodystory/cad-mcp-for-autocad/releases) 页，不在仓库文件树。
+包内目录名以解压后的 `cad-mcp-for-aut ocad` 为准（资产固定名纪律——解压即用，无需版本戳）。
 
 ## 商标声明
 
