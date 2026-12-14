@@ -254,10 +254,10 @@ expected_xml = ('AppVersion="' + VERSION + '"').encode('utf-16le')
 assert expected_xml in srv_dll, f'终验失败: server dll 内嵌版本不是 {VERSION}（极可能是包源旧 dll 混入）'
 old_stamp = ('AppVersion="0.1.3"').encode('utf-16le')
 assert old_stamp not in srv_dll, '终验失败: server dll 残留 0.1.3 旧版本戳'
-# 5e3. build provenance 后缀（AssemblyInformationalVersion 的 +bt 段——dll 版本资源 UTF-16）
-expected_bt = ('+bt' + BUILD_ID).encode('utf-16le')
-assert expected_bt in srv_dll, f'终验失败: server dll 缺 +bt{BUILD_ID} 构建标识后缀'
-print(f'  ✓ server dll 内嵌版本 = {VERSION}（无 0.1.3 残留；build provenance +bt{BUILD_ID} 在位）')
+# 5e3. build provenance 标识（AssemblyMetadata BuildTag——CLI 元数据 blob 为 UTF-8）
+expected_bt = BUILD_ID.encode('utf-8')
+assert expected_bt in srv_dll, f'终验失败: server dll 缺 AssemblyMetadata BuildTag {BUILD_ID}'
+print(f'  ✓ server dll 内嵌版本 = {VERSION}（无 0.1.3 残留；build provenance {BUILD_ID} 在位）')
 # 5f. 用户文档齐备
 for arc in docs_need:
     assert arc in names, f'终验失败: 缺文档 {arc}'
