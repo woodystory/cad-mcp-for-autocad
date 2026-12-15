@@ -5,6 +5,13 @@
 
 > 中文文档: [README.zh-CN.md](README.zh-CN.md)
 
+## Demo
+
+**Chat-to-draw 3D terrain** — one sentence, AI builds a colored 3D terrain
+surface in AutoCAD:
+
+![3D terrain demo](docs/figures/demo/draw-3d-terrain.gif)
+
 Drive desktop AutoCAD from any MCP host (WorkBuddy, Claude, Codex, VS Code, and
 other MCP clients) — query drawings, create and modify entities, run batch edits
 with precise per-handle rollback, and extract device lists from layouts.

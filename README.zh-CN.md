@@ -5,6 +5,12 @@
 
 > **中文版** ｜ English: [README.md](README.md)
 
+## 演示
+
+**聊天画三维地形图** —— 一句话，AI 在 AutoCAD 里建出按高程着色的三维地形曲面：
+
+![三维地形演示](docs/figures/demo/draw-3d-terrain.gif)
+
 通过标准 MCP 协议，让任何 MCP 宿主（WorkBuddy、Claude、Codex、VS Code 等）
 直接操作桌面 AutoCAD——查询图纸、创建修改实体、批量编辑（精确逐句柄回滚）、
 提取布局设备清单。
