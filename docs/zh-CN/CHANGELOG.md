@@ -4,6 +4,38 @@
 > [Keep a Changelog](https://keepachangelog.com/) 与
 > [Semantic Versioning](https://semver.org/)。英文版：[en/CHANGELOG.md](en/CHANGELOG.md)
 
+## [1.0.2] - 2026-12-12
+
+发布资产改固定名（对齐 gcad 仓纪律），并回收 gcad v1.0.0 期间验证过的修复件。
+
+### 修复
+
+- **发布资产固定名**——zip/sha256 改为 `cad-mcp-for-autocad-win-x64.zip`（去掉
+  版本戳；本地 dist 留带戳追溯件），与浩辰仓资产命名纪律对齐。
+- `read_dwg_offline` 守卫停用——`TOOL_DISABLED` 秒拒 + `open_doc` 改道引导
+  （SDP #54iv 缓解）。
+- bootstrap 增加 `OperatingSystem.IsWindows` 守卫（g20，自浩辰仓 58f3e19 回灌）
+  ——非 Windows 容器内省不再误触发注册表写。
+- discovery `ListAvailable` 读失败改跳过不删除（#50 回灌）。
+- 配置发现回退到 exe 同目录（E-05 回灌）。
+- trust Deferred 折返复核——补写窗口缺陷修复（SDP #54i）。
+- 工具描述欠账清偿——`Descriptions` 6→56 条全量 rich 描述（SDP #53）。
+- 文档管理命令不进事务——状态机倒置清偿（SDP #54ii）；health 折返路径同样
+  解绑（SDP #54iii）。
+- 性能瓶颈三联回灌——#g18/#g19/块引用增密 A/B1/B2a 五件落地（query_entities
+  块引用带 `block_name`，可选 `with_attributes`）。
+
+### 变更
+
+- `vendor-ref-sources.md` 移出公开树（红线自查发现）。
+- AGENTS.md 测试数口径同步。
+
+## [1.0.1] - 2026-12-06
+
+registry 合规重发——工具数与 schema 措辞统一（54→56 对齐 ToolCommandRegistry
+与 server.json），server.json 对齐官方 2025-12-11 schema，README 声明 Gitee
+官方镜像，新增 glama.json 供目录站认领。
+
 ## [1.0.0] - 2026-11-27
 
 **首次公开发布。**
@@ -42,4 +74,6 @@
 - 仅限 Windows（AutoCAD .NET API 要求）。server 与测试套件无需 AutoCAD 即可
   运行；插件壳需要本地授权的 AutoCAD。
 
-[1.0.0]: https://github.com/<you>/cad-mcp-for-autocad/releases/tag/v1.0.0
+[1.0.2]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.2
+[1.0.1]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.1
+[1.0.0]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0
