@@ -103,7 +103,7 @@ version: 1.0.0
 | modify_entity | Modify entity properties (layer/color) |
 | resume_batch | Resume paused batch: decision = rollback \| stop \| skip |
 | set_entity_visibility | Set entity visibility on/off |
-| set_layer_props | Modify layer properties (color/frozen) |
+| set_layer_props | Modify layer properties (color; visible=false freezes layer, true thaws — frozen 直传兼容) |
 | zoom_extents | Zoom to drawing extents |
 | zoom_to_entity | Zoom to single entity |
 | zoom_window | Zoom to window (two corners) |
