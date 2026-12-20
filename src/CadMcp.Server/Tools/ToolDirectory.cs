@@ -80,7 +80,7 @@ public static class ToolDirectory
         ["set_block_attr"] = "AutoCAD 按标签设置块属性值",
         ["create_layer"] = "AutoCAD 新建图层（已存在则报错）",
         ["delete_layer"] = "AutoCAD 删除空图层——引用检查=模型空间+全部布局（与 list_layers entity_count 同口径），有实体引用必拒并回执具体计数",
-        ["set_layer_props"] = "AutoCAD 修改图层属性（颜色/冻结）",
+        ["set_layer_props"] = "AutoCAD 修改图层属性（颜色/可见冻结）——visible=false 冻结该层（true 解冻），冻结层不出图不参与重生成",
         ["modify_entity"] = "AutoCAD 修改实体属性（图层/颜色）",
         ["modify_text"] = "AutoCAD 修改 DBText/MText 文字内容",
         ["copy_entity"] = "AutoCAD 复制实体（基点→目标点）",
