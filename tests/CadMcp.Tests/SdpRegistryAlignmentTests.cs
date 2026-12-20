@@ -3,11 +3,13 @@ using Xunit;
 
 namespace CadMcp.Tests;
 
-/// <summary>一致性测试②扩展（2026-11-20 用户确认）：三方对照——SDP §7.3.2 命令表（设计）↔ ToolCommandRegistry（单一事实源）↔ Bridge Handler（实现）
-/// 设计文档变更忘改代码 → 此测试红。基准更新规则：改 SDP 命令表时同步更新此处名单并在 commit 注明。</summary>
+/// <summary>一致性测试②扩展（2026-11-20 用户确认）：三方对照——SDP 命令表（设计）↔ ToolCommandRegistry（单一事实源）↔ Bridge Handler（实现）
+/// 设计文档变更忘改代码 → 此测试红。基准更新规则：改 SDP 命令表时同步更新此处名单并在 commit 注明。
+/// 节号勘误（2026-12-20 gcad 同批）：原注释"§7.3.2"为 acad SDP 早期结构编号——现行落点 =
+/// SDP §4.4-F 命令表 + §4.6-C 方法表 + §8.1.0 计数登记表。</summary>
 public class SdpRegistryAlignmentTests
 {
-    /// <summary>基准：SDP §7.3.2 命令表工具名（2026-11-20 取——共 44 条（v1.1 增量 create_3dface + create_line3d））</summary>
+    /// <summary>基准：SDP 命令表工具名（2026-12-20 注释校正——acad 侧池仍 56，本名单实为 56 条；11-20 注"共 44 条"系初版基线过时未随 56 池定稿更新；acad SDP 本体回填随 Track 1.2 acad 三壳移植步骤）</summary>
     private static readonly string[] SdpCommandTable =
     [
         "acad_health",
