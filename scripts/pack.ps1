@@ -50,7 +50,16 @@ if ($missing.Count -gt 0) {
 }
 Write-Host "载荷齐备：$($required.Count) 项全 ✓"
 
-Write-Host "=== 5. PackageContents 就位 ==="
+Write-Host "=== 5. SKILL.md 就位（B-17 分发层：包顶层供人看/宿主扫描） ==="
+$skillSrc = "cad-mcp-for-autocad/skills/cad-mcp-for-autocad/SKILL.md"
+if (-not (Test-Path $skillSrc)) { throw "分发层缺件：cad-mcp-for-autocad/skills/cad-mcp-for-autocad/SKILL.md" }
+$skillDst = Join-Path $OutDir "Contents/SKILL.md"
+Copy-Item $skillSrc $skillDst -Force
+$skillLines = (Get-Content $skillDst).Count
+if ($skillLines -gt 200) { throw "SKILL.md 正文超限：$skillLines 行 > 200（catalog 警告阈值——先裁剪再打包）" }
+Write-Host "SKILL.md 就位：$skillLines 行（≤200 ✓）"
+
+Write-Host "=== 6. PackageContents 就位 ==="
 if (-not (Test-Path "$OutDir/Contents/PackageContents.xml")) {
     Copy-Item "$OutDir/PackageContents.xml" "$OutDir/Contents/PackageContents.xml"
 }

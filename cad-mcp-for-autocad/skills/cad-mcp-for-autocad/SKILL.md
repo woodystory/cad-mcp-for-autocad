@@ -23,9 +23,14 @@ version: 1.0.0
 
 ## 工具分类与调用规则
 
-- **C 族（只读）**：20 条——随时可调，无副作用
-- **B 族（写入）**：34 条——修改图纸；**首次写命令会被 TARGET_UNCONFIRMED 拦截**，先调一次 `health` 解锁即可
+- **C 族（只读）**：21 条——随时可调，无副作用
+- **B 族（写入）**：35 条——修改图纸；**首次写命令会被 TARGET_UNCONFIRMED 拦截**，先调一次 `health` 解锁即可
 - **回执计数口径**：写命令回执 `_target.entity_count` = **操作前**指纹（防写错图的绑定戳）；操作后实况用 `acad_get_doc_info`——勿把写回执计数当"写之后"的数量
+
+## 技能清单与调用（skill 机制）
+
+- 图纸审核、清理瘦身、重命名类任务：先调 `skill_list` 查看可用技能清单，命中后调 `skill_read(name)` 取全文按配方执行
+- 预置区随连接器分发；用户自定义技能放 `~/cad-mcp-skills/`（或 env `CADMCP_SKILL_DIR`），同 name 用户区胜出
 
 ## 场景选型指引（先选旗舰工具，再补细节）
 
@@ -37,13 +42,14 @@ version: 1.0.0
 | 多图层/多区域组合清点 | `batch_execute` 混排只读 op | 见下节——一次往返拿多组数据 |
 | **读图任务（用户给 .dwg 文件路径）** | `open_doc` + `list_layers`/`query_entities` | **read_dwg_offline 当前版本已停用**（调用返回 TOOL_DISABLED——该命令会锁死 CAD 主线程）；一律 open_doc 在线路径，已实测 10/10 稳定 |
 
-## C 族只读工具（20 条）
+## C 族只读工具（21 条）
 
 | 工具 | 说明 |
 |------|------|
 | add_group | Create a group with entity handles |
 | block_intersect | Find intersections between two entities by handles |
 | extract_device_list | Extract device list from layout (EPLAN-style device tags) |
+| get_block_usage_stats | 全块定义引用计数表：direct+nested 双计数，双零才可安全删除——清理判定一次全表 |
 | get_doc_info | Get active document metadata (name, path, entity count) |
 | get_entity | Get single entity detail by handle |
 | health | Health check — verify bridge connectivity, active document, and queue state |
@@ -62,7 +68,7 @@ version: 1.0.0
 | select_by_filter | Select entities by filter criteria |
 | write_xdata | Write extended entity data (XData) |
 
-## B 族写入工具（34 条）
+## B 族写入工具（35 条）
 
 | 工具 | 说明 |
 |------|------|
@@ -75,10 +81,11 @@ version: 1.0.0
 | create_dwg2 | Create new DWG from template |
 | create_ellipse | Create an Ellipse (center+major axis+ratio) |
 | create_hatch | Create a Hatch (predefined pattern, single closed boundary) |
-| create_line | Create a Line (p1→p2) |
+| create_line | Create a Line (p1→p2, optional layer) |
 | create_polyline | Create a Polyline (vertex list) |
 | create_spline | Create a Spline (fit points, degree 3) |
 | create_text | Create single-line text (DBText) |
+| delete_block_definition | 按块名删除块定义（写门禁）——内含引用复核，有引用必拒并报计数；先 get_block_usage_stats 确认双零 |
 | delete_group | Delete a named group |
 | highlight_entities | Highlight entities (implied selection) |
 | insert_block | Insert block reference at position |

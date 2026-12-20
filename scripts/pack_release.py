@@ -168,11 +168,14 @@ for rel, p in {
 #   ① docs/<lang>/MANUAL-INSTALL → 包内根级文件名（MANUAL-INSTALL[.zh-CN].md）
 #   ② 其余 docs/<lang>/X（ARCHITECTURE/TESTING/TRADEMARK-NOTES）→ GitHub 绝对 URL（包内不存在）
 #   ③ ../../releases → GitHub Releases 绝对 URL
+#   ④ docs/figures/demo/ → figures/demo/（0481000 README 加 demo GIF 后首次打包被 5f3 拦截——
+#     同 gcad aabf545：链接重写规则 +1，figures/demo 随包分发，缺件=README 破图）
 GITHUB_REPO_URL = 'https://github.com/woodystory/cad-mcp-for-autocad'
 
 def rewrite_readme_for_zip(text: str) -> str:
     text = text.replace('docs/zh-CN/MANUAL-INSTALL.md', 'MANUAL-INSTALL.zh-CN.md')
     text = text.replace('docs/en/MANUAL-INSTALL.md', 'MANUAL-INSTALL.md')
+    text = text.replace('docs/figures/demo/', 'figures/demo/')
     text = text.replace('docs/zh-CN/', f'{GITHUB_REPO_URL}/blob/main/docs/zh-CN/')
     text = text.replace('docs/en/', f'{GITHUB_REPO_URL}/blob/main/docs/en/')
     text = text.replace('../../releases', f'{GITHUB_REPO_URL}/releases')
@@ -188,6 +191,14 @@ for arc, p in docs_need.items():
 # 2e2. 安装教程截图（MANUAL-INSTALL 引用 ../figures/install/，zip 内保持同构相对路径）
 for f in fig_files:
     arc_map[f'figures/install/{f}'] = os.path.join(FIG_DIR, f)
+
+# 2e3. README demo GIF 随包分发（0481000 引入——链接重写后指向 figures/demo/，缺件=README 破图）
+DEMO_DIR = 'docs/figures/demo'
+demo_files = sorted(os.listdir(DEMO_DIR)) if os.path.isdir(DEMO_DIR) else []
+assert demo_files, f'断言失败: {DEMO_DIR} 无文件 —— README demo 图缺失'
+for f in demo_files:
+    arc_map[f'figures/demo/{f}'] = os.path.join(DEMO_DIR, f)
+print(f'  ✓ demo GIF {len(demo_files)} 张随包（README 链接重写后同构相对路径）')
 
 # 2f. manifest.json（自述版本/年份/校验）
 manifest = {
