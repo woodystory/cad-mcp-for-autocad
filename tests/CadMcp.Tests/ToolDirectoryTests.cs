@@ -7,18 +7,18 @@ namespace CadMcp.Tests;
 public class ToolDirectoryTests
 {
     [Fact]
-    public void Tools_List_56_Visible()
+    public void Tools_List_58_Visible()
     {
         Assert.True(ToolDirectory.VerifyCount(out var n));
-        Assert.Equal(56, n);
+        Assert.Equal(58, n);
     }
 
     [Fact]
-    public void Family_Split_C20_B36()
+    public void Family_Split_C21_B37()
     {
         var tools = ToolDirectory.Build();
-        Assert.Equal(20, tools.Count(t => t.Family == "C"));
-        Assert.Equal(36, tools.Count(t => t.Family == "B"));
+        Assert.Equal(21, tools.Count(t => t.Family == "C"));
+        Assert.Equal(37, tools.Count(t => t.Family == "B"));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class ToolDirectoryTests
         Assert.All(ToolDirectory.Build(), t => Assert.StartsWith("acad_", t.Name));
     }
 
-    /// <summary>SDP #53 防回归：56 条全部有真描述（不得出现测试断言式兜底文案），且每条含产品名锚点</summary>
+    /// <summary>SDP #53 防回归：58 条全部有真描述（不得出现测试断言式兜底文案），且每条含产品名锚点</summary>
     [Fact]
     public void Descriptions_Complete_And_ProductAnchored()
     {

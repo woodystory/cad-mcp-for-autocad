@@ -3,7 +3,7 @@ using CadMcp.Shared.Envelope;
 
 namespace CadMcp.Server.Tools;
 
-/// <summary>SDP §7.1.4③ — 56 工具目录条目（v1.1 增量 create_3dface）（M2.0-D4：注册表驱动——D2 接 SDK 时映射为 McpServerTool）</summary>
+/// <summary>SDP §7.1.4③ — 58 工具目录条目（v1.1 增量 create_3dface / get_block_usage_stats / delete_block_definition）（M2.0-D4：注册表驱动——D2 接 SDK 时映射为 McpServerTool）</summary>
 public sealed class ToolDirectoryEntry
 {
     public required string Name { get; init; }           // acad_xxx（宿主可见名）
@@ -13,7 +13,7 @@ public sealed class ToolDirectoryEntry
     public required bool IsReadOnly { get; init; }
 }
 
-/// <summary>56 工具反射挂载：注册表驱动 + 族/只读属性推导（§4.6-C 方法表）</summary>
+/// <summary>58 工具反射挂载：注册表驱动 + 族/只读属性推导（§4.6-C 方法表）</summary>
 public static class ToolDirectory
 {
     private static readonly HashSet<string> BFamily = new()
@@ -25,6 +25,7 @@ public static class ToolDirectory
         "set_entity_visibility", "resume_batch", "erase_entity", "new_doc", "create_layer", "delete_layer",
         "save_doc", "saveas_doc", "open_doc", "set_block_attr", "modify_text",
         "copy_entity", "move_entity",
+        "delete_block_definition",   // v1.1 Track1.2 增量：删块定义（写门禁）
         "batch_execute",
     };
 
@@ -57,7 +58,8 @@ public static class ToolDirectory
         ["zoom_extents"] = "AutoCAD 缩放到全图范围",
         ["zoom_window"] = "AutoCAD 窗口缩放（两个角点）",
         ["zoom_to_entity"] = "AutoCAD 缩放到单个实体",
-        // B 族 36 —— 写入/选择集
+        ["get_block_usage_stats"] = "AutoCAD 全块定义引用计数表——每块返回 direct_refs（模型空间+布局顶层插入）与 nested_refs（被其他块定义内部引用）双计数，排除 * 匿名块与布局块；图纸清理判定：双计数为零的块才可安全删除，一次调用全表零逐块轮询；与 delete_block_definition 配套（先查后删）",
+        // B 族 37 —— 写入/选择集
         ["batch_execute"] = "AutoCAD 批量执行（真事务+三选项+删除式回退）——ops 为对象数组 [{cmd:'create_line', params:{...}}, ...]，每项含 cmd 与 params 两个键；ops 也可含只读命令（query_entities/get_entity/list_* 等）做批量读取，只读项不产生实体变更、不参与回滚",
         ["resume_batch"] = "AutoCAD 暂停批量的用户决策恢复：decision = rollback | stop | skip",
         ["select_by_filter"] = "AutoCAD 按条件选择实体（建立选择集）",
@@ -94,6 +96,7 @@ public static class ToolDirectory
         ["open_doc"] = "AutoCAD 打开文档并激活（成功后自动刷新会话绑定）",
         ["save_doc"] = "AutoCAD 保存当前文档",
         ["saveas_doc"] = "AutoCAD 另存为",
+        ["delete_block_definition"] = "AutoCAD 按块名删除块定义（写门禁）——删除前自动复核引用计数，仍有引用（direct 或 nested 非零）必拒并回执具体计数；先调 get_block_usage_stats 确认双零再调用；删除后 CAD UNDO 可回退",
     };
 
     public static IReadOnlyList<ToolDirectoryEntry> Build()
@@ -111,6 +114,6 @@ public static class ToolDirectory
             .ToList();
     }
 
-    /// <summary>tools/list 完整性（V2）：56 条可见</summary>
-    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 56; }
+    /// <summary>tools/list 完整性（V2）：58 条可见</summary>
+    public static bool VerifyCount(out int actual) { actual = Build().Count; return actual == 58; }
 }

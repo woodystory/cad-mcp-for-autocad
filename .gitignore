@@ -60,7 +60,7 @@ tests/fixtures/*.dwl
 tests/fixtures/*.dwl2
 
 # ===== 本地工具与安装器 =====
-tools/
+/tools/
 installer/
 
 # ===== docs 本地草稿 =====
