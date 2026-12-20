@@ -38,7 +38,10 @@ $pc = @"
 Set-Content -Path "$OutDir/PackageContents.xml" -Value $pc -Encoding UTF8
 
 Write-Host "=== 4. 载荷校验（缺件拒绝） ==="
-$required = @("acad25.dll", "acad25.pdb", "acad25.deps.json", "CadMcp.Bridge.dll", "CadMcp.Bridge.pdb", "CadMcp.Shared.dll", "PackageContents.xml")
+# 单文件形态（B-13/B-14 后定案）：Bridge/Shared 源码经 csproj Compile Include 编进壳 dll，
+# bundle 只剩一个程序集——required 不再校验 CadMcp.Bridge.dll / CadMcp.Shared.dll（2026-12-20 修正，
+# 旧清单为多程序集时代残留，对现形态必然误报缺件）。run-server.cmd 为手工放置件，不属 publish 输出，不入清单。
+$required = @("acad25.dll", "acad25.pdb", "acad25.deps.json", "PackageContents.xml")
 $missing = @()
 foreach ($f in $required) {
     if (-not (Test-Path "$OutDir/Contents/$f") -and -not (Test-Path "$OutDir/$f")) {
