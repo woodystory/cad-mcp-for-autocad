@@ -161,6 +161,13 @@ for rel, p in {
 }.items():
     arc_map[rel] = p
 
+# 2d2. SKILL 双位置之 skills/ 腿（第五批 S4 审出补齐——对齐 gcad pack-gstarsoft L178-185）：
+#   包顶层 SKILL.md 供人看/宿主扫描；skills/<name>/SKILL.md 供技能装载器识别——
+#   SkillCatalog 预置区 = AppContext.BaseDirectory\..\skills = <zip根>/skills/，
+#   缺此腿则真机 skill_list 预置区扫描落空（SK4 复现 gcad 走查 12-19 已证的部署形态）。
+_skill_md = arc_map['SKILL.md']
+arc_map['skills/cad-mcp-for-autocad/SKILL.md'] = _skill_md
+
 # 2e. 用户文档（woody 拍板：放包里，离线可读）
 # 2e1. zip 内 README 链接重写（2026-11-28）：
 #   仓库版 README 用 docs/<lang>/... 相对路径（GitHub 树形态）——zip 内没有 docs/ 层，
