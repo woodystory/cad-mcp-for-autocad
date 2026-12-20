@@ -132,4 +132,43 @@ public class CommandDispatcherTests
         var resp = d.Dispatch(Frame("r9", "run_lisp"));   // 错误路径也经 Sanitize
         Assert.NotNull(resp.Error);                        // Sanitize 未破坏错误结构
     }
+
+    // ── U2 扩（v1.1 走查收口 2026-12-19）：erase_entity/delete_layer 纳入写门禁——无 target 必拒回归锁 ──
+    [Fact]
+    public void U2_EraseEntity_Without_Target_Rejected()
+    {
+        var d = NewDispatcher();
+        var frame = """{"id":"r12","cmd":"erase_entity","auth_token":"tok-correct","params":{"handle":"junk_handle"}}""";
+        var resp = d.Dispatch(frame);
+        Assert.Equal("TARGET_UNCONFIRMED", resp.Error!.Code);
+    }
+
+    [Fact]
+    public void U2_DeleteLayer_Without_Target_Rejected()
+    {
+        var d = NewDispatcher();
+        var frame = """{"id":"r13","cmd":"delete_layer","auth_token":"tok-correct","params":{"name":"junk_layer"}}""";
+        var resp = d.Dispatch(frame);
+        Assert.Equal("TARGET_UNCONFIRMED", resp.Error!.Code);
+    }
+
+    [Fact]
+    public void U2_DeleteBlockDefinition_Without_Target_Rejected()
+    {
+        var d = NewDispatcher();
+        var frame = """{"id":"r14","cmd":"delete_block_definition","auth_token":"tok-correct","params":{"block_name":"junk_block"}}""";
+        var resp = d.Dispatch(frame);
+        Assert.Equal("TARGET_UNCONFIRMED", resp.Error!.Code);
+    }
+
+    // ── U2 补：写门禁命令带合法 target 过 preflight（"未实现"占位=路由已到 Handler）──
+    [Fact]
+    public void U2_EraseEntity_With_Target_Passes_Preflight()
+    {
+        var d = NewDispatcher();
+        var frame = """{"id":"r15","cmd":"erase_entity","auth_token":"tok-correct","params":{"handle":"junk"},"target":{"protocol":1,"pid":__PID__,"process_start_utc":"2026-01-01T00:00:00Z","document_id":"d"}}""";
+        frame = frame.Replace("__PID__", Environment.ProcessId.ToString());
+        var resp = d.Dispatch(frame);
+        Assert.Contains("未实现", resp.Error?.Message ?? "");
+    }
 }
