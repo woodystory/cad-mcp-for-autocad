@@ -23,9 +23,11 @@ version: 1.0.0
 
 ## 工具分类与调用规则
 
-- **C 族（只读）**：22 条——随时可调，无副作用
-- **B 族（写入）**：36 条——修改图纸；**首次写命令会被 TARGET_UNCONFIRMED 拦截**，先调一次 `health` 解锁即可
+- **C 族（只读）**：21 条——随时可调，无副作用
+- **B 族（写入）**：38 条——修改图纸或建立选择集；**首次写命令会被 TARGET_UNCONFIRMED 拦截**，先调一次 `health` 解锁即可
 - **回执计数口径**：写命令回执 `_target.entity_count` = **操作前**指纹（防写错图的绑定戳）；操作后实况用 `acad_get_doc_info`——勿把写回执计数当"写之后"的数量
+
+> 注：`select_by_filter`、`block_intersect` 在运行时归 B 族（会动选择集/需绑定），`intersect_with` 归 C 族——两者语义相近但门不同，按报错改用另一条即可（SKILL 表内按使用语义放 C 表）。
 
 ## 技能清单与调用（skill 机制）
 
@@ -68,7 +70,7 @@ version: 1.0.0
 | select_by_filter | Select entities by filter criteria |
 | write_xdata | Write extended entity data (XData) |
 
-## B 族写入工具（35 条）
+## B 族写入工具（38 条）
 
 | 工具 | 说明 |
 |------|------|
@@ -80,12 +82,15 @@ version: 1.0.0
 | create_dwg | Create new empty DWG file at path |
 | create_dwg2 | Create new DWG from template |
 | create_ellipse | Create an Ellipse (center+major axis+ratio) |
+| create_3dface | Create a 3D face (3 or 4 corner points) |
 | create_hatch | Create a Hatch (predefined pattern, single closed boundary) |
 | create_line | Create a Line (p1→p2, optional layer) |
+| create_line3d | Create a 3D line (two 3D points) |
 | create_polyline | Create a Polyline (vertex list) |
 | create_spline | Create a Spline (fit points, degree 3) |
 | create_text | Create single-line text (DBText) |
 | delete_block_definition | 按块名删除块定义（写门禁）——内含引用复核，有引用必拒并报计数；先 get_block_usage_stats 确认双零 |
+| purge_drawing | 图纸白盒清理——删除未引用块定义+空图层；`dry_run` 默认 `true` 只出快照清单，确认后传 `false` 真执行 |
 | delete_group | Delete a named group |
 | highlight_entities | Highlight entities (implied selection) |
 | insert_block | Insert block reference at position |
@@ -119,6 +124,8 @@ version: 1.0.0
 | skip | 跳过失败项，剩余项继续执行 |
 
 回执含 `paused_doc_id`（批所在图指纹）——**切图后 resume 会被 DOCUMENT_CHANGED 拒绝**（防误画到别的图），切回原图重发即可。
+
+**配方纪律（PU12 实测收口）**：`purge_drawing` 这类真删型写命令**不进 batch ops**——batch 直调不过写门禁，`dry_run=false` 无独立确认即真删；清理必须单发三步：`dry_run=true` 快照 → 人确认 → `dry_run=false` 执行。
 
 ### 批内只读 op（批量读取一次往返）
 
