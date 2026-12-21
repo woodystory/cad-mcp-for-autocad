@@ -15,3 +15,10 @@ public sealed class DeleteBlockDefinitionCommand : IAcadCommand
     public string Name => "delete_block_definition";
     public McpResponse Execute(McpRequest req) => throw new NotImplementedException("delete_block_definition — 直通分支分发（CadOps.DeleteBlockDefinition）");
 }
+
+/// <summary>v1.1 Track1.3 增量 — purge_drawing（B 族写门禁）：真实现走壳 CadOps.PurgeDrawing——直通分支分发（此类仅为命令表注册占位）</summary>
+public sealed class PurgeDrawingCommand : IAcadCommand
+{
+    public string Name => "purge_drawing";
+    public McpResponse Execute(McpRequest req) => throw new NotImplementedException("purge_drawing — 直通分支分发（CadOps.PurgeDrawing）");
+}

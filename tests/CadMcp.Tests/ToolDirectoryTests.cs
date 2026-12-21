@@ -7,18 +7,18 @@ namespace CadMcp.Tests;
 public class ToolDirectoryTests
 {
     [Fact]
-    public void Tools_List_58_Visible()
+    public void Tools_List_59_Visible()
     {
         Assert.True(ToolDirectory.VerifyCount(out var n));
-        Assert.Equal(58, n);
+        Assert.Equal(59, n);
     }
 
     [Fact]
-    public void Family_Split_C21_B37()
+    public void Family_Split_C21_B38()
     {
         var tools = ToolDirectory.Build();
         Assert.Equal(21, tools.Count(t => t.Family == "C"));
-        Assert.Equal(37, tools.Count(t => t.Family == "B"));
+        Assert.Equal(38, tools.Count(t => t.Family == "B"));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class ToolDirectoryTests
         Assert.All(ToolDirectory.Build(), t => Assert.StartsWith("acad_", t.Name));
     }
 
-    /// <summary>SDP #53 防回归：58 条全部有真描述（不得出现测试断言式兜底文案），且每条含产品名锚点</summary>
+    /// <summary>SDP #53 防回归：59 条全部有真描述（不得出现测试断言式兜底文案），且每条含产品名锚点</summary>
     [Fact]
     public void Descriptions_Complete_And_ProductAnchored()
     {
@@ -63,6 +63,11 @@ public class ToolDirectoryTests
         Assert.Equal("B", del.Family);
         Assert.False(del.IsReadOnly);
         Assert.Equal("delete_block_definition", del.BridgeCommand);
+        // v1.1 Track1.3：purge_drawing 派生属性（B 族写门禁）
+        var purge = tools.Single(t => t.Name == "acad_purge_drawing");
+        Assert.Equal("B", purge.Family);
+        Assert.False(purge.IsReadOnly);
+        Assert.Equal("purge_drawing", purge.BridgeCommand);
     }
 
     // ── U6（v1.1 Track1.2 L2 补测）：描述兜底全量检测——Descriptions 漏条目静默兜底回归锁 ──

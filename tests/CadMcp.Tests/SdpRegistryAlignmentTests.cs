@@ -9,7 +9,7 @@ namespace CadMcp.Tests;
 /// SDP §4.4-F 命令表 + §4.6-C 方法表 + §8.1.0 计数登记表。</summary>
 public class SdpRegistryAlignmentTests
 {
-    /// <summary>基准：SDP 命令表工具名（2026-12-20 注释校正；acad SDP 本体回填随 Track 1.2 acad 三壳移植第五批——本名单随 A1 先行 +2）</summary>
+    /// <summary>基准：SDP 命令表工具名（2026-12-20 注释校正；acad SDP 本体回填随 Track 1.2 acad 三壳移植第五批——本名单随 A1 先行 +2，Track1.3 再 +1）</summary>
     private static readonly string[] SdpCommandTable =
     [
         "acad_health",
@@ -70,6 +70,7 @@ public class SdpRegistryAlignmentTests
         "acad_move_entity",
         "acad_get_block_usage_stats",       // v1.1 Track1.2 增量（SDP 本体回填挂第五批）
         "acad_delete_block_definition",     // v1.1 Track1.2 增量（同上）
+        "acad_purge_drawing",               // v1.1 Track1.3 增量（SDP 本体回填随 1.3 清单）
     ];
 
     [Fact]

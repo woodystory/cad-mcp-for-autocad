@@ -1,6 +1,6 @@
 namespace CadMcp.Shared.Contract;
 
-/// <summary>SDP §7.1.4⑦ / 契约⑤ — 58 条工具↔命令硬编码映射表（单一事实源——Bridge/Server 双侧消费）</summary>
+/// <summary>SDP §7.1.4⑦ / 契约⑤ — 59 条工具↔命令硬编码映射表（单一事实源——Bridge/Server 双侧消费）</summary>
 public static class ToolCommandRegistry
 {
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
@@ -65,5 +65,6 @@ public static class ToolCommandRegistry
         ["acad_copy_entity"] = "copy_entity",
         ["acad_move_entity"] = "move_entity",
         ["acad_delete_block_definition"] = "delete_block_definition",   // v1.1 Track1.2 增量：删块定义（写门禁三重安全）
+        ["acad_purge_drawing"] = "purge_drawing",   // v1.1 Track1.3 增量：白盒清理（写门禁，dry_run 双态）
     };
 }
