@@ -1,7 +1,7 @@
 ---
 name: cad-mcp-for-autocad
 description: CAD-MCP 操作技能 - 通过自然语言驱动桌面版 AutoCAD（查询/绘图/批量编辑/设备清单提取）
-version: 1.0.0
+version: 1.1.0
 ---
 
 # CAD-MCP for AutoCAD — Skill

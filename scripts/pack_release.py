@@ -168,6 +168,27 @@ for rel, p in {
 _skill_md = arc_map['SKILL.md']
 arc_map['skills/cad-mcp-for-autocad/SKILL.md'] = _skill_md
 
+# 2d3. 预置技能清单（v1.1.0，12-30 定案）：三 skill 整目录随包分发——SKILL.md+scripts/ 同入，
+#   安装即用（用户原话："必须预置审图+编码重命名+元skill，保证用户安装即用"）。
+#   口径：cadx-drawing-audit（审图）/ cadx-tag-renumber（编号重编 v0.1.0，规则 6 不进预置区）/ cadx-skill-smith（元 skill v0.1.0）。
+#   tag-renumber 的 SKILL L68 明写"scripts/ 随 skill 分发，解析与配对禁止现场重写"——只拷 SKILL.md = 规矩空转。
+PRESET_SKILLS = ('cadx-drawing-audit', 'cadx-tag-renumber', 'cadx-skill-smith')
+for _ps in PRESET_SKILLS:
+    _ps_dir = f'{PKG_SRC}/skills/{_ps}'
+    _ps_skill = f'{_ps_dir}/SKILL.md'
+    assert os.path.exists(_ps_skill), f'断言失败: {_ps_skill} 不存在 —— 预置技能清单未入位'
+    # SKILL.md 必入
+    arc_map[f'skills/{_ps}/SKILL.md'] = _ps_skill
+    # 其余文件（scripts/ 等）整目录同入——skill 自包含
+    for _root, _dirs, _files in os.walk(_ps_dir):
+        for _fn in _files:
+            if _fn == 'SKILL.md':
+                continue
+            _full = os.path.join(_root, _fn)
+            _rel = 'skills/' + os.path.relpath(_full, f'{PKG_SRC}/skills').replace('\\', '/')
+            arc_map[_rel] = _full
+print(f"预置技能 {len(PRESET_SKILLS)} 件整目录入包: {', '.join(PRESET_SKILLS)}")
+
 # 2e. 用户文档（woody 拍板：放包里，离线可读）
 # 2e1. zip 内 README 链接重写（2026-11-28）：
 #   仓库版 README 用 docs/<lang>/... 相对路径（GitHub 树形态）——zip 内没有 docs/ 层，
