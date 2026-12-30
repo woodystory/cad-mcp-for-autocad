@@ -5,34 +5,57 @@ namespace CadMcp.Server.Discovery;
 /// <summary>SDP §7.1.4⑨⑩⑪ — 目标甄别（M2.1-D1）：枚举+双因子存活+孤儿清理</summary>
 public sealed class TargetResolver
 {
-    private readonly string _discoveryDir;
+    private readonly List<string> _discoveryDirs;
+    private readonly string _primaryDir;
 
-        /// <summary>M5-W1（家族隔离）：CADMCP_FAMILY 环境变量（浩辰=gstarsoft）→ 独立 discovery 目录；未设=默认（acad25 兼容）</summary>
-    private static string ResolveDefaultDiscoveryDir()
+    /// <summary>M5-W1（家族隔离）：CADMCP_FAMILY 环境变量（浩辰=gstarsoft）→ 独立 discovery 目录
+    /// 12-30 修（B-16 同款，gcad 已有）：env 缺省不再一律回落 cad-mcp-autocad——acad 三壳（25/26/27）恒设
+    /// CADMCP_FAMILY=acad25，桥写 cad-mcp-acad25\discovery；只有不传 env 的通道（豆包工作表单留空）才走到这里，
+    /// 原实现恒扑空 → TARGET_NOT_FOUND。现缺省=主 cad-mcp-acad25 + 兜底 cad-mcp-autocad（M5-W1 前旧壳位置）。
+    /// 两目录均 acad 家族，不扫 cad-mcp-*（acad DiscoveryInfo 无 host 字段，防串连浩辰——刻意不做 gcad 的全并集）。
+    /// appDataRoot：仅单测注入 %LOCALAPPDATA% 根用，生产传 null。</summary>
+    internal static List<string> ResolveDefaultDiscoveryDirs(string? appDataRoot = null)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var appData = string.IsNullOrWhiteSpace(appDataRoot)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            : appDataRoot;
         var family = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
-        var rootDir = string.IsNullOrEmpty(family)
-            ? Path.Combine(appData, "cad-mcp-autocad")
-            : Path.Combine(appData, $"cad-mcp-{family}");
-        return Path.Combine(rootDir, "discovery");
+        if (!string.IsNullOrWhiteSpace(family))
+            return [Path.Combine(appData, $"cad-mcp-{family}", "discovery")];
+        return
+        [
+            Path.Combine(appData, "cad-mcp-acad25", "discovery"),
+            Path.Combine(appData, "cad-mcp-autocad", "discovery"),
+        ];
     }
 
-public TargetResolver(string? discoveryDir = null)
+public TargetResolver(string? discoveryDir = null, string? appDataRoot = null)
+{
+    // M5-#25 修：空串（cfg 默认"空=默认"注释语义）与 null 同归默认路径——DwgMcpConfig.DiscoveryDir="" 语义承诺兑现
+    if (!string.IsNullOrWhiteSpace(discoveryDir))
+    {   // 显式配置=口径钉死，只扫它（单测/用户显式指定不变）
+        _primaryDir = discoveryDir;
+        _discoveryDirs = [discoveryDir];
+    }
+    else
     {
-        // M5-#25 修：空串（cfg 默认"空=默认"注释语义）与 null 同归默认路径——DwgMcpConfig.DiscoveryDir="" 语义承诺兑现
-        _discoveryDir = string.IsNullOrWhiteSpace(discoveryDir)
-            ? ResolveDefaultDiscoveryDir()
-            : discoveryDir;
+        _discoveryDirs = ResolveDefaultDiscoveryDirs(appDataRoot);
+        _primaryDir = _discoveryDirs[0];
     }
+}
 
-    /// <summary>⑨ ListAvailable：枚举+TryReadJson 逐字段（坏文件跳过）+⑩双因子+⑪孤儿顺带删</summary>
+    /// <summary>⑨ ListAvailable：枚举+TryReadJson 逐字段（坏文件跳过）+⑩双因子+⑪孤儿顺带删
+    /// 12-30 修（B-16 同款）：多目录枚举（主=acad25，兜底=cad-mcp-autocad 旧壳遗留）；孤儿清理只在主目录（兜底目录只读不删）</summary>
     public List<DiscoveryInfo> ListAvailable()
     {
         var result = new List<DiscoveryInfo>();
-        if (!Directory.Exists(_discoveryDir)) return result;
 
-        foreach (var file in Directory.GetFiles(_discoveryDir, "cad-mcp-autocad-*.json"))
+        foreach (var dir in _discoveryDirs)
+        {
+            if (!Directory.Exists(dir)) continue;
+            var owned = string.Equals(dir, _primaryDir, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var file in Directory.GetFiles(dir, "cad-mcp-autocad-*.json"))
         {
             // ⑪ 孤儿清理前置：坏 JSON 判定。#50 守卫（2026-12-09 回灌 gstarsoft 12-08 修复）：读失败 ≠ 坏文件——
             // 并发窗口（Write 的 tmp→Replace 与 ReadAllText 相撞）会让健康文件瞬时读抛 IOException，误删活实例
@@ -54,18 +77,19 @@ public TargetResolver(string? discoveryDir = null)
             }
             if (info is null || string.IsNullOrEmpty(info.Token))
             {
-                if (!readFailed) TryDelete(file);   // 空壳=孤儿（确定性损坏才删）
+                if (!readFailed && owned) TryDelete(file);   // 空壳=孤儿（确定性损坏才删；仅主目录）
                 continue;
             }
 
             // ⑩ 双因子存活：PID 活 + 启动时间匹配（防 PID 回收复用）
             if (!IsAlive(info))
             {
-                TryDelete(file);   // 死实例残留=孤儿（⑪"枚举时顺带"）
+                if (owned) TryDelete(file);   // 死实例残留=孤儿（⑪"枚举时顺带"；仅主目录）
                 continue;
             }
 
             result.Add(info);
+        }
         }
         // M1.2 设计：per-pid + year alias 两份原子写——同 endpoint=同一实例的别名，去重（否则自见 AMBIGUOUS）
         return result.GroupBy(r => r.Endpoint).Select(g => g.First()).ToList();

@@ -144,4 +144,95 @@ public class TargetResolverTests : IDisposable
         Assert.True(r.Ok);
         Assert.Equal(Environment.ProcessId, r.Match!.Pid);
     }
+
+    // ---------- 12-30 修（B-16 同款）：env 缺省默认目录推导 + 多目录枚举 ----------
+
+    [Fact]
+    public void Default_Dirs_When_Env_Unset_Primary_Acad25_Then_Fallback_Legacy()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"m21-appdata-{Guid.NewGuid():N}");
+        var old = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
+        try
+        {
+            Environment.SetEnvironmentVariable("CADMCP_FAMILY", null);
+            var dirs = TargetResolver.ResolveDefaultDiscoveryDirs(root);
+            Assert.Equal(2, dirs.Count);
+            Assert.Equal(Path.Combine(root, "cad-mcp-acad25", "discovery"), dirs[0]);
+            Assert.Equal(Path.Combine(root, "cad-mcp-autocad", "discovery"), dirs[1]);
+        }
+        finally { Environment.SetEnvironmentVariable("CADMCP_FAMILY", old); }
+    }
+
+    [Fact]
+    public void Default_Dirs_With_Env_Is_Single_Family_Dir()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"m21-appdata-{Guid.NewGuid():N}");
+        var old = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
+        try
+        {
+            Environment.SetEnvironmentVariable("CADMCP_FAMILY", "gstarsoft");
+            var dirs = TargetResolver.ResolveDefaultDiscoveryDirs(root);
+            Assert.Single(dirs);
+            Assert.Equal(Path.Combine(root, "cad-mcp-gstarsoft", "discovery"), dirs[0]);
+        }
+        finally { Environment.SetEnvironmentVariable("CADMCP_FAMILY", old); }
+    }
+
+    [Fact]
+    public void Unset_Env_Finds_Bridge_In_Acad25_Dir_And_Legacy_Fallback()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"m21-appdata-{Guid.NewGuid():N}");
+        var acad25 = Path.Combine(root, "cad-mcp-acad25", "discovery");
+        var legacy = Path.Combine(root, "cad-mcp-autocad", "discovery");
+        Directory.CreateDirectory(acad25);
+        Directory.CreateDirectory(legacy);
+        var old = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
+        try
+        {
+            Environment.SetEnvironmentVariable("CADMCP_FAMILY", null);
+            var cur = MakeInfo(Environment.ProcessId, "tok-25");
+            var oldInfo = MakeInfo(Environment.ProcessId, "tok-old");
+            File.WriteAllText(Path.Combine(acad25, $"cad-mcp-autocad-{cur.Pid}.json"), System.Text.Json.JsonSerializer.Serialize(cur));
+            File.WriteAllText(Path.Combine(legacy, $"cad-mcp-autocad-{oldInfo.Pid}.json"), System.Text.Json.JsonSerializer.Serialize(oldInfo));
+            var list = new TargetResolver(null, root).ListAvailable();
+            Assert.Equal(2, list.Count);
+            Assert.Contains(list, d => d.Token == "tok-25");
+            Assert.Contains(list, d => d.Token == "tok-old");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CADMCP_FAMILY", old);
+            try { Directory.Delete(root, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Orphan_Cleanup_Only_In_Primary_Dir_Fallback_Untouched()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"m21-appdata-{Guid.NewGuid():N}");
+        var acad25 = Path.Combine(root, "cad-mcp-acad25", "discovery");
+        var legacy = Path.Combine(root, "cad-mcp-autocad", "discovery");
+        Directory.CreateDirectory(acad25);
+        Directory.CreateDirectory(legacy);
+        var old = Environment.GetEnvironmentVariable("CADMCP_FAMILY");
+        try
+        {
+            Environment.SetEnvironmentVariable("CADMCP_FAMILY", null);
+            var deadPrimary = MakeInfo(9999, "tok-dead-1");
+            var deadLegacy = MakeInfo(9998, "tok-dead-2");
+            var fp = Path.Combine(acad25, "cad-mcp-autocad-9999.json");
+            var fl = Path.Combine(legacy, "cad-mcp-autocad-9998.json");
+            File.WriteAllText(fp, System.Text.Json.JsonSerializer.Serialize(deadPrimary));
+            File.WriteAllText(fl, System.Text.Json.JsonSerializer.Serialize(deadLegacy));
+            var list = new TargetResolver(null, root).ListAvailable();
+            Assert.Empty(list);
+            Assert.False(File.Exists(fp), "主目录孤儿应被清理");
+            Assert.True(File.Exists(fl), "兜底目录只读不删（不越界）");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CADMCP_FAMILY", old);
+            try { Directory.Delete(root, true); } catch { }
+        }
+    }
 }
