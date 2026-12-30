@@ -250,17 +250,21 @@ print(f'  ✓ 分发文件 {len(arc_map)} 件（server {sum(1 for k in arc_map i
 
 # ---------- ③ 打 zip ----------
 print('=== 3. 打 zip ===')
-# zip 根平铺形态（12-30 复核定案：与 v1.0.2 已发布资产一致——顶级文件夹方案试产后废弃，
-# 14:58 woody 拍板回滚；Source code zip 顶级目录=GitHub 自动快照行为，非发布资产形态）
+# v1.1.0 起长期形态（12-30 15:07 woody 终裁）：zip 内套顶级文件夹 cad-mcp-for-autocad-win-x64/——
+# 大部分用户不用默认解压（7-Zip"解压到当前位置"/Expand-Archive 会撒一地）。此形态替代 v1.0.2 平铺定案。
+# 代价自洽：MANUAL-INSTALL "<解压目录>\server\..." 语义不变（用户把顶级文件夹当解压目录即可）；
+# mcp.json 相对路径不变（cwd=顶级文件夹）。所有 arc 键统一加前缀。
+TOP = 'cad-mcp-for-autocad-win-x64'
 if os.path.exists(OUT_ZIP):
     os.remove(OUT_ZIP)
 with zipfile.ZipFile(OUT_ZIP, 'w', zipfile.ZIP_DEFLATED) as z:
     for rel in sorted(arc_map):
         v = arc_map[rel]
+        arc_name = f'{TOP}/{rel}'
         if isinstance(v, tuple) and v[0] == 'bytes':
-            z.writestr(rel, v[1])
+            z.writestr(arc_name, v[1])
         else:
-            z.write(v, rel)
+            z.write(v, arc_name)
 
 # ---------- ④ sha256 ----------
 print('=== 4. sha256 sidecar ===')
@@ -273,24 +277,29 @@ print(f'  SHA256: {h[:16]}...')
 print('=== 5. 终验 ===')
 z = zipfile.ZipFile(OUT_ZIP)
 names = z.namelist()
+# 5a0. 顶级文件夹唯一（v1.1.0 形态：所有条目在 TOP/ 下，防解压撒一地）
+tops = {n.split('/')[0] for n in names if not n.endswith('/')}
+assert tops == {TOP}, f'终验失败: 顶级目录不唯一 {sorted(tops)}'
+# 终验统一剥前缀（以下检查逻辑与 v1.0 时代一致，只看 TOP/ 内部相对路径）
+rel_names = [n[len(TOP)+1:] for n in names if not n.endswith('/')]
 # 5a. 零重复
 dups = {n for n in names if names.count(n) > 1}
 assert not dups, f'终验失败: 重复条目 {sorted(dups)[:5]}'
 # 5b. 三壳 PE 头（根位置正确）
-three = sorted(n for n in names if re.match(r'server/bundle/Contents/acad\d+\.dll$', n))
+three = sorted(n for n in rel_names if re.match(r'server/bundle/Contents/acad\d+\.dll$', n))
 assert len(three) == 3, f'终验失败: 三壳不齐 {three}'
 for n in three:
-    assert z.read(n)[:2] == b'MZ', f'{n} 非 PE 文件'
-# 5c. server 在 zip 根（解压即用——用户/VM 配置的路径必须匹配）
-assert 'server/CadMcp.Server.exe' in names, '终验失败: server 未在顶级文件夹根'
+    assert z.read(f'{TOP}/{n}')[:2] == b'MZ', f'{n} 非 PE 文件'
+# 5c. server 在顶级文件夹根（解压即用——用户/VM 配置的路径必须匹配）
+assert 'server/CadMcp.Server.exe' in rel_names, '终验失败: server 未在顶级文件夹根'
 # 5d. 零源码泄漏（用户包不该带 .cs/.csproj/tests/docs 源码目录）
-leak = [n for n in names if n.endswith(('.cs', '.csproj', '.slnx')) or n.startswith(('src/', 'tests/', 'contract/', 'scripts/'))]
+leak = [n for n in rel_names if n.endswith(('.cs', '.csproj', '.slnx')) or n.startswith(('src/', 'tests/', 'contract/', 'scripts/'))]
 assert not leak, f'终验失败: 源码泄漏 {leak[:5]}'
 # 5e. 零 DLP 密文 XML
-xml_ok = all(z.read(n).startswith(b'\xef\xbb\xbf<?xml') for n in names if n.endswith('PackageContents.xml'))
+xml_ok = all(z.read(f'{TOP}/{n}').startswith(b'\xef\xbb\xbf<?xml') for n in rel_names if n.endswith('PackageContents.xml'))
 assert xml_ok, '终验失败: 存在非明文 XML'
 # 5e2. server dll 内嵌模板版本 == 打包版本（2026-11-28 事故防线）
-srv_dll = z.read('server/CadMcp.Server.dll')
+srv_dll = z.read(f'{TOP}/server/CadMcp.Server.dll')
 expected_xml = ('AppVersion="' + VERSION + '"').encode('utf-16le')
 assert expected_xml in srv_dll, f'终验失败: server dll 内嵌版本不是 {VERSION}（极可能是包源旧 dll 混入）'
 old_stamp = ('AppVersion="0.1.3"').encode('utf-16le')
@@ -301,29 +310,30 @@ assert expected_bt in srv_dll, f'终验失败: server dll 缺 AssemblyMetadata B
 print(f'  ✓ server dll 内嵌版本 = {VERSION}（无 0.1.3 残留；build provenance {BUILD_ID} 在位）')
 # 5f. 用户文档齐备
 for arc in docs_need:
-    assert arc in names, f'终验失败: 缺文档 {arc}'
+    assert arc in rel_names, f'终验失败: 缺文档 {arc}'
 # 5f3. zip 内 README 链接闭合（所有相对链接必须可解析——docs/ 前缀已重写为包内根级或绝对 URL）
 import posixpath as _pp
 for doc in ['README.md', 'README.zh-CN.md']:
-    text = z.read(doc).decode('utf-8')
+    text = z.read(f'{TOP}/{doc}').decode('utf-8')
     for link in re.findall(r'\]\(([^)#h][^)]*)\)', text):
         target = _pp.normpath(_pp.join(posixpath.dirname(doc), link))
-        assert target in names, f'终验失败: {doc} 相对链接 {link} → {target} 在包内不存在'
+        assert target in rel_names, f'终验失败: {doc} 相对链接 {link} → {target} 在包内不存在'
 print('  ✓ zip 内 README 相对链接全部闭合（MANUAL-INSTALL 指向包内文件，其余指 GitHub）')
 # 5f2. 截图齐备 + 文档引用闭合（zip 内 MANUAL-INSTALL 引用 ../figures/install/ 可解析）
-fig_arc = [n for n in names if n.startswith('figures/install/')]
+fig_arc = [n for n in rel_names if n.startswith('figures/install/')]
 assert len(fig_arc) == len(fig_files), f'终验失败: 截图数不符 {len(fig_arc)}/{len(fig_files)}'
 for doc in ['MANUAL-INSTALL.md', 'MANUAL-INSTALL.zh-CN.md']:
-    text = z.read(doc).decode('utf-8')
+    text = z.read(f'{TOP}/{doc}').decode('utf-8')
     for ref in re.findall(r'\.\./figures/install/([^)]+)\)', text):
-        assert f'figures/install/{ref}' in names, f'终验失败: {doc} 引用截图 {ref} 未随包'
+        assert f'figures/install/{ref}' in rel_names, f'终验失败: {doc} 引用截图 {ref} 未随包'
 print('  ✓ 截图随包且文档引用闭合')
 # 5g. manifest 一致
-mf = json.loads(z.read('manifest.json'))
+mf = json.loads(z.read(f'{TOP}/manifest.json'))
 assert mf['version'] == VERSION and len(mf['packedAutocadYears']) == 3
 
 sz = os.path.getsize(OUT_ZIP)
-print(f'  ✓ server 在 zip 根（解压即用）')
+print(f'  ✓ 顶级文件夹 {TOP}/ 唯一（防解压撒一地）')
+print(f'  ✓ server 在 {TOP}/ 根（解压即用）')
 print(f'  ✓ 三壳 dll ×3 齐全（PE 头核验）')
 print(f'  ✓ 零源码泄漏 / 零重复 / 零 DLP 密文')
 print(f'  ✓ 用户文档 {len(docs_need)} 件 + manifest.json')
