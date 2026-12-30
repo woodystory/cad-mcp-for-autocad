@@ -39,7 +39,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
-VERSION = '1.0.2'
+VERSION = '1.1.0'
 STAMP = '20261211'
 BUILD_ID = '1324ad4f'          # 与 CadMcp.Shared/Provenance.cs 的 BuildTag 常量保持一致
 FULL_VERSION = f'{VERSION}+bt{BUILD_ID}'   # semver build metadata（AssemblyInformationalVersion 后缀）
