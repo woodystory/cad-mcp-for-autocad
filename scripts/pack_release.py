@@ -40,7 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
 VERSION = '1.1.0'
-STAMP = '20261211'
+STAMP = '20261230'
 BUILD_ID = '1324ad4f'          # 与 CadMcp.Shared/Provenance.cs 的 BuildTag 常量保持一致
 FULL_VERSION = f'{VERSION}+bt{BUILD_ID}'   # semver build metadata（AssemblyInformationalVersion 后缀）
 # 固定名纪律（2026-12-12）：上传资产名不含版本/日期戳——解压目录名恒定，存量用户连接器配置零改动
@@ -330,6 +330,10 @@ print('  ✓ 截图随包且文档引用闭合')
 # 5g. manifest 一致
 mf = json.loads(z.read(f'{TOP}/manifest.json'))
 assert mf['version'] == VERSION and len(mf['packedAutocadYears']) == 3
+assert mf['build'] == STAMP, f"终验失败: manifest.build={mf['build']} ≠ STAMP={STAMP}"
+# 5g2. connector-meta 版本一致（12-30 补：源文件漏升 1.0.2 曾漏进 v1.1.0 包；gcad pack 三戳联动同款）
+cm = json.loads(z.read(f'{TOP}/connector-meta.json'))
+assert cm['version'] == VERSION, f"终验失败: connector-meta.version={cm['version']} ≠ {VERSION}"
 
 sz = os.path.getsize(OUT_ZIP)
 print(f'  ✓ 顶级文件夹 {TOP}/ 唯一（防解压撒一地）')

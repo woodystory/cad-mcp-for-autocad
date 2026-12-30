@@ -4,7 +4,7 @@
 > [Keep a Changelog](https://keepachangelog.com/) 与
 > [Semantic Versioning](https://semver.org/)。英文版：[en/CHANGELOG.md](en/CHANGELOG.md)
 
-## [未发布]
+## [1.1.0] - 2026-12-30
 
 ### 新增
 
@@ -80,6 +80,7 @@ registry 合规重发——工具数与 schema 措辞统一（54→56 对齐 Too
 - 仅限 Windows（AutoCAD .NET API 要求）。server 与测试套件无需 AutoCAD 即可
   运行；插件壳需要本地授权的 AutoCAD。
 
+[1.1.0]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.1.0
 [1.0.2]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.2
 [1.0.1]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.1
 [1.0.0]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0

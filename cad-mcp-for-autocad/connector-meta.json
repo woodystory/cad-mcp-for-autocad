@@ -7,7 +7,7 @@
   "description_en": "Drive AutoCAD with natural language: query drawing entities, draw and modify geometry, batch-edit with rollback, and extract device lists.",
   "source": "cad-mcp-for-autocad",
   "type": "mcp",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "attribution": {
     "author": "woodystory",
     "source": "https://github.com/woodystory/cad-mcp-for-autocad",

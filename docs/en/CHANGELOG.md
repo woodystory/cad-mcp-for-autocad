@@ -3,7 +3,7 @@
 All notable changes to CAD-MCP are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-30
 
 ### Added
 
@@ -101,6 +101,7 @@ any MCP host, with batch editing backed by precise per-handle rollback.
 - Windows-only (AutoCAD .NET API requirement). Server and tests run without
   AutoCAD installed; plug-in shells require a licensed local AutoCAD.
 
+[1.1.0]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.1.0
 [1.0.2]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.2
 [1.0.1]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.1
 [1.0.0]: https://github.com/woodystory/cad-mcp-for-autocad/releases/tag/v1.0.0
