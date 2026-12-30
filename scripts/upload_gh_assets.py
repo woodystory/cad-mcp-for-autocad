@@ -1,15 +1,31 @@
 # -*- coding: utf-8 -*-
-"""acad v1.0.2 GitHub 资产上传（token 从临时文件读，不进 argv）
+"""acad GitHub 资产上传（VERSION/TAG 常量驱动；token 从临时文件读，不进 argv）
 固定名纪律：资产 = cad-mcp-for-autocad-win-x64.zip + .sha256
+Release id 按 TAG 动态解析（v1.0.2 时代硬编码，每次发布必变）。
 """
 import json, os, sys, urllib.request, urllib.error, mimetypes
 
 REPO = 'woodystory/cad-mcp-for-autocad'
-REL_ID = 479228751
+VERSION = '1.1.0'
+TAG = 'v' + VERSION
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ['cad-mcp-for-autocad-win-x64.zip', 'cad-mcp-for-autocad-win-x64.zip.sha256']
 
 tok = open(os.path.join(os.environ['TEMP'], 'gh_token.txt')).read().strip()
+
+
+def get_release_id():
+    url = 'https://api.github.com/repos/%s/releases/tags/%s' % (REPO, TAG)
+    req = urllib.request.Request(url, headers={
+        'Authorization': 'Bearer ' + tok,
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'wb-release',
+    })
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)['id']
+
+
+REL_ID = get_release_id()
 
 def upload(name, path):
     url = 'https://uploads.github.com/repos/%s/releases/%d/assets?name=%s' % (REPO, REL_ID, name)

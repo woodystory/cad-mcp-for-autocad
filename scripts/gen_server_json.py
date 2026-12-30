@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 # G1.2：server.json 程序化导出（源=SchemaValidator 源码解析——与代码同源）
+# ⚠ 已弃用（2026-12-30）：现行 server.json 为手维护（含 MCP Registry 需要的 websiteUrl 等字段）；
+#   本脚本按旧 schema 全量覆盖 server.json（缺 websiteUrl）——运行会破坏 Registry 元数据，勿运行。
 import re
 import json
 
@@ -72,7 +74,7 @@ server = {
     "$schema": "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/sdk@latest/schema.json",
     "name": "cad-mcp",
     "displayName": "CAD-MCP — AutoCAD via Model Context Protocol",
-    "version": "0.1.0",
+    "version": "1.1.0",
     "description": "Let any MCP host drive desktop AutoCAD through the standard MCP interface: query, create, modify, batch-edit with rollback, and extract device lists.",
     "transports": {
         "stdio": "Host spawns the bridge process and communicates over stdin/stdout (zero-config, zero-port).",
